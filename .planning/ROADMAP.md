@@ -88,7 +88,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 **Plans**: 3 plans
 - [x] 05-01-PLAN.md (Wave 1) -- src/convert/: p-limit dep + page-range parser (InvalidPageRangeError, strict semantics) + ConvertOptionsSchema + CONVERT_DEFAULTS + parseConvertOptions deep-merge + RunContext/Logger interfaces -- ORCH-04, ORCH-06, API-03
 - [x] 05-02-PLAN.md (Wave 1) -- Upstream refactors: widen convertPage (model: BaseChatModel + optional { signal } -> RunnableConfig); add computeDocStatsFromFontSizes sibling in doc-stats.ts (computeDocStats becomes thin wrapper) -- ORCH-02, API-02
-- [ ] 05-03-PLAN.md (Wave 2) -- src/convert.ts: convert() orchestrator (two-pass streaming stats, p-limit per-call, processLlmPage helper with one DPI-bump retry, AbortSignal wiring, sparse-array-fill page ordering, RunReport) + src/index.ts barrel updates + delete src/pipeline/run-deterministic.ts + integration tests (noLLM end-to-end + mocked-LLM mixed-page + opt-in live) -- ORCH-01, ORCH-02, ORCH-03, ORCH-04, ORCH-06, API-01, API-02, API-03
+- [x] 05-03-PLAN.md (Wave 2) -- src/convert.ts: convert() orchestrator (two-pass streaming stats, p-limit per-call, processLlmPage helper with one DPI-bump retry, AbortSignal wiring, sparse-array-fill page ordering, RunReport) + src/index.ts barrel updates + delete src/pipeline/run-deterministic.ts + integration tests (noLLM end-to-end + mocked-LLM mixed-page + opt-in live) -- ORCH-01, ORCH-02, ORCH-03, ORCH-04, ORCH-06, API-01, API-02, API-03
 
 ### Phase 6: Remaining Providers + CLI
 **Goal**: All three LLM providers (Anthropic, OpenAI, Google) work day-one through the same interface, exercised in CI on every PR, and end users can drive a conversion from the shell.
