@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { BlockSchema, DocumentASTSchema, PageContentSchema, TextRunSchema } from "./schema.js";
+import {
+  BlockSchema,
+  DocumentASTSchema,
+  ListBlockSchema,
+  ListStyleSchema,
+  PageContentSchema,
+  TextRunSchema,
+} from "./schema.js";
 
 describe("TextRunSchema", () => {
   it("accepts a plain text run", () => {
@@ -41,6 +48,45 @@ describe("BlockSchema (discriminated union)", () => {
       items: [{ runs: [{ text: "one" }], level: 0 }],
     };
     expect(BlockSchema.parse(b)).toEqual(b);
+  });
+  it("parses an ordered list with listStyle: lowerAlpha", () => {
+    const b = {
+      type: "list",
+      ordered: true,
+      listStyle: "lowerAlpha",
+      items: [{ runs: [{ text: "a" }], level: 0 }],
+    };
+    expect(BlockSchema.parse(b)).toEqual(b);
+  });
+  it("parses an unordered (bullet) list with listStyle: bullet", () => {
+    const b = {
+      type: "list",
+      ordered: false,
+      listStyle: "bullet",
+      items: [{ runs: [{ text: "x" }], level: 0 }],
+    };
+    expect(BlockSchema.parse(b)).toEqual(b);
+  });
+  it("rejects an invalid listStyle value", () => {
+    expect(() =>
+      ListBlockSchema.parse({
+        type: "list",
+        ordered: true,
+        listStyle: "upperAlpha",
+        items: [],
+      }),
+    ).toThrow();
+  });
+});
+
+describe("ListStyleSchema", () => {
+  it("accepts the 5 documented values", () => {
+    for (const v of ["bullet", "decimal", "lowerAlpha", "lowerRoman", "upperRoman"]) {
+      expect(ListStyleSchema.parse(v)).toBe(v);
+    }
+  });
+  it("rejects unknown values", () => {
+    expect(() => ListStyleSchema.parse("upperAlpha")).toThrow();
   });
   it("parses a table with nested blocks and span", () => {
     const b = {

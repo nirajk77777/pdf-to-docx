@@ -14,6 +14,7 @@
 // emits distinct <w:num> entries for each unique numbering.instance value.
 
 import { AlignmentType, convertInchesToTwip, LevelFormat } from "docx";
+import type { ListStyle } from "../ast/index.js";
 
 export const NUMBERING_REFERENCES = {
   bullet: "p2d-bullet",
@@ -112,6 +113,10 @@ export class NumberingInstanceAllocator {
   }
 }
 
-export function referenceFor(ordered: boolean): string {
-  return ordered ? NUMBERING_REFERENCES.decimal : NUMBERING_REFERENCES.bullet;
+export function referenceFor(input: {
+  ordered: boolean;
+  listStyle?: ListStyle | undefined;
+}): string {
+  if (input.listStyle !== undefined) return NUMBERING_REFERENCES[input.listStyle];
+  return input.ordered ? NUMBERING_REFERENCES.decimal : NUMBERING_REFERENCES.bullet;
 }

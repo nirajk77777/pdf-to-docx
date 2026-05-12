@@ -65,7 +65,7 @@ function renderParagraph(block: ParagraphBlock): DocxParagraph {
 }
 
 function renderList(block: ListBlock, allocator: NumberingInstanceAllocator): DocxParagraph[] {
-  const reference = referenceFor(block.ordered);
+  const reference = referenceFor(block);
   // ONE allocation per list block — all items share the instance so they
   // restart-at-1 together within the block. Distinct list blocks get
   // distinct <w:num> entries (RESEARCH.md Pattern 4, confirmed by spike).
