@@ -5,8 +5,13 @@
 // The byte-equality test in generate.test.ts is the binding enforcement.
 //
 // Document metadata keys are only set when defined (exactOptionalPropertyTypes).
-// Between consecutive pages whose pageNumber differs, an explicit PageBreak is
-// inserted IFF the previous page did not already end with an explicit pageBreak.
+// An explicit PageBreak is inserted between every pair of array-adjacent pages
+// unless the prior page already ended with a `{ type: 'pageBreak' }` block.
+// Note: this is array-adjacency based, NOT pageNumber-gap based. A skip in
+// `pageNumber` (e.g. 1 -> 5 after a router drop) still produces a single
+// break, not (nextPage.pageNumber - page.pageNumber) breaks. See WR-02 in
+// 02-REVIEW.md — this is the documented behavior of v1; if pageNumber-gap-
+// aware breaks become required, revisit the loop below.
 
 import type { Document as DocxDocument } from "docx";
 import { Document, Packer, PageBreak, Paragraph } from "docx";
@@ -96,7 +101,14 @@ async function normalizeDocxBuffer(raw: Buffer): Promise<Buffer> {
     }
     outZip.file(name, content, { date: DETERMINISTIC_EPOCH });
   }
-  return outZip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  // Pin DEFLATE level so GEN-11 byte-equality is not dependent on JSZip's
+  // default level (which can vary across JSZip / pako minor releases). See
+  // WR-01 in 02-REVIEW.md.
+  return outZip.generateAsync({
+    type: "nodebuffer",
+    compression: "DEFLATE",
+    compressionOptions: { level: 6 },
+  });
 }
 
 export async function generateDocx(ast: DocumentAST): Promise<Buffer> {
