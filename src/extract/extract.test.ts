@@ -113,10 +113,24 @@ describe("error classes", () => {
     expect(err).toBeInstanceOf(Error);
   });
 
-  it("openPdf on the encrypted fixture rejects with PdfEncryptedError", async () => {
-    await expect(openPdf(ENCRYPTED)).rejects.toMatchObject({
+  it("openPdf on the encrypted fixture rejects with PdfEncryptedError whose cause is a pdfjs PasswordException", async () => {
+    // WR-05: assert on the underlying cause too. Otherwise a future loader-path
+    // change (or a malformed fixture pdfjs rejects as generic parse error)
+    // would silently switch the rejection class from PasswordException to a
+    // plain parse error while still passing the outer `name === "PdfEncryptedError"`
+    // check — masking the dual-failure mode flagged in 02-REVIEW.md.
+    let caught: unknown;
+    try {
+      await openPdf(ENCRYPTED);
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toMatchObject({
       name: "PdfEncryptedError",
       code: "pdf_encrypted",
     });
+    const cause = (caught as { cause?: unknown })?.cause;
+    expect(cause).toBeTruthy();
+    expect((cause as { name?: unknown })?.name).toBe("PasswordException");
   });
 });
