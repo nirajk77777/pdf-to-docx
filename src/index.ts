@@ -1,3 +1,5 @@
 // Public library entrypoint for pdf-to-docx.
-// Re-exports land here as downstream phases ship.
-export {};
+// Phase 1 ships the shared AST contract.
+// Downstream phases append: extract, triage, deterministic, llm, validate, generate, convert.
+
+export * from "./ast/index.js";

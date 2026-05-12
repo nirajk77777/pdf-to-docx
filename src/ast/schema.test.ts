@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import {
-  BlockSchema,
-  DocumentASTSchema,
-  PageContentSchema,
-  TextRunSchema,
-} from "./schema.js";
+import { BlockSchema, DocumentASTSchema, PageContentSchema, TextRunSchema } from "./schema.js";
 
 describe("TextRunSchema", () => {
   it("accepts a plain text run", () => {
@@ -14,8 +9,13 @@ describe("TextRunSchema", () => {
   it("accepts all formatting flags including href", () => {
     const run = {
       text: "x",
-      bold: true, italic: true, underline: true, strike: true,
-      superscript: true, subscript: true, equation: true,
+      bold: true,
+      italic: true,
+      underline: true,
+      strike: true,
+      superscript: true,
+      subscript: true,
+      equation: true,
       href: "https://example.com",
     };
     expect(TextRunSchema.parse(run)).toEqual(run);
@@ -45,12 +45,18 @@ describe("BlockSchema (discriminated union)", () => {
   it("parses a table with nested blocks and span", () => {
     const b = {
       type: "table",
-      rows: [{
-        cells: [{
-          blocks: [{ type: "paragraph", runs: [{ text: "cell" }] }],
-          colSpan: 2, rowSpan: 1, header: true,
-        }],
-      }],
+      rows: [
+        {
+          cells: [
+            {
+              blocks: [{ type: "paragraph", runs: [{ text: "cell" }] }],
+              colSpan: 2,
+              rowSpan: 1,
+              header: true,
+            },
+          ],
+        },
+      ],
     };
     expect(BlockSchema.parse(b)).toEqual(b);
   });
@@ -82,8 +88,11 @@ describe("PageContentSchema", () => {
   it("rejects confidence > 1", () => {
     expect(() =>
       PageContentSchema.parse({
-        pageNumber: 1, blocks: [], source: "llm", confidence: 1.5,
-      })
+        pageNumber: 1,
+        blocks: [],
+        source: "llm",
+        confidence: 1.5,
+      }),
     ).toThrow();
   });
 });
