@@ -1,0 +1,43 @@
+name: Engine Floor Proof
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  node20-must-fail:
+    name: pnpm install on Node 20 must fail (proves engines floor)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 20 (EOL — must be rejected by engines.node)
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 20
+
+      - name: pnpm install should FAIL (engine-strict=true + engines.node>=22.12)
+        shell: bash
+        run: |
+          set +e
+          pnpm install --frozen-lockfile
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::pnpm install succeeded on Node 20, but engines.node should have rejected it."
+            echo "API-07 is NOT enforced. Check package.json engines.node and .npmrc engine-strict=true."
+            exit 1
+          fi
+          echo "OK: pnpm install correctly refused to run on Node 20 (rc=$rc)."
