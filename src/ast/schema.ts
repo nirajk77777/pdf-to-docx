@@ -14,7 +14,7 @@ export const TextRunSchema = z.object({
   fontFamily: z.string().optional(),
   color: z.string().optional(),
   equation: z.boolean().optional(),
-  href: z.url({ protocol: /^https?:$/ }).optional(),
+  href: z.url({ protocol: /^https?$/ }).optional(),
 });
 
 export const HeadingBlockSchema = z.object({
@@ -127,11 +127,12 @@ export const TableBlockSchema = z.object({
 
 // Compile-time assertion: fails to compile if TableBlockSchema's inferred type diverges from TableBlockInput.
 // This enforces that the manual TableBlockInput type stays in sync with the Zod schema.
-type _AssertTableBlockSync = z.infer<typeof TableBlockSchema> extends TableBlockInput
-  ? TableBlockInput extends z.infer<typeof TableBlockSchema>
-    ? true
-    : never
-  : never;
+type _AssertTableBlockSync =
+  z.infer<typeof TableBlockSchema> extends TableBlockInput
+    ? TableBlockInput extends z.infer<typeof TableBlockSchema>
+      ? true
+      : never
+    : never;
 const _tableSync: _AssertTableBlockSync = true;
 
 export const BlockSchema: z.ZodType<BlockInput> = z.discriminatedUnion("type", [
