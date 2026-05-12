@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RawPage, RawTextItem } from "../extract/raw-page.js";
-import { computeDocStats } from "./doc-stats.js";
+import { computeDocStats, computeDocStatsFromFontSizes } from "./doc-stats.js";
 
 function item(fontSize: number, text = "x"): RawTextItem {
   return {
@@ -69,5 +69,49 @@ describe("computeDocStats", () => {
     const s = computeDocStats([bad]);
     expect(s.medianFontSize).toBe(0);
     expect(s.headingSizes).toEqual([]);
+  });
+});
+
+describe("computeDocStatsFromFontSizes", () => {
+  it("returns the same DocStats as computeDocStats for an equivalent projection", () => {
+    const items: RawTextItem[] = [];
+    for (let i = 0; i < 100; i++) items.push(item(10));
+    for (const sz of [40, 36, 32, 28, 24, 22, 20, 18]) items.push(item(sz));
+    const p = page(items);
+    const fromPages = computeDocStats([p]);
+    const projection = [p.items.map((it) => (it as RawTextItem).fontSize)];
+    const fromProjection = computeDocStatsFromFontSizes(projection, {});
+    expect(fromProjection).toEqual(fromPages);
+  });
+
+  it("returns zeros for an all-empty input", () => {
+    expect(computeDocStatsFromFontSizes([[]], {})).toEqual({
+      medianFontSize: 0,
+      headingSizes: [],
+    });
+    expect(computeDocStatsFromFontSizes([], {})).toEqual({
+      medianFontSize: 0,
+      headingSizes: [],
+    });
+  });
+
+  it("filters non-finite font sizes (NaN, Infinity, 0, negative)", () => {
+    const result = computeDocStatsFromFontSizes(
+      [[10, 10, Number.NaN, Number.POSITIVE_INFINITY, 0, -5, 10]],
+      {},
+    );
+    expect(result.medianFontSize).toBe(10);
+  });
+
+  it("respects opts overrides like the original (sorted descending headingSizes)", () => {
+    // Many 10pt + a few rare large sizes; should produce descending headingSizes
+    const perPage: number[][] = [[]];
+    for (let i = 0; i < 50; i++) (perPage[0] as number[]).push(10);
+    for (const sz of [30, 24, 20]) (perPage[0] as number[]).push(sz);
+    const result = computeDocStatsFromFontSizes(perPage, { maxHeadingLevels: 2 });
+    expect(result.medianFontSize).toBe(10);
+    expect(result.headingSizes.length).toBeLessThanOrEqual(2);
+    expect(result.headingSizes).toEqual([...result.headingSizes].sort((a, b) => b - a));
+    expect(result.headingSizes[0]).toBe(30);
   });
 });

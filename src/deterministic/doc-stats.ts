@@ -33,8 +33,8 @@ function median(sorted: number[]): number {
   return ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
 }
 
-export function computeDocStats(
-  pages: ReadonlyArray<RawPage>,
+export function computeDocStatsFromFontSizes(
+  perPageFontSizes: ReadonlyArray<ReadonlyArray<number>>,
   opts: DeterministicOptions = {},
 ): DocStats {
   const factor = opts.headingSizeFactor ?? DETERMINISTIC_DEFAULTS.headingSizeFactor;
@@ -42,9 +42,9 @@ export function computeDocStats(
   const maxLevels = opts.maxHeadingLevels ?? DETERMINISTIC_DEFAULTS.maxHeadingLevels;
 
   const sizes: number[] = [];
-  for (const page of pages) {
-    for (const it of page.items as ReadonlyArray<RawTextItem>) {
-      if (isFiniteFontSize(it.fontSize)) sizes.push(it.fontSize);
+  for (const page of perPageFontSizes) {
+    for (const s of page) {
+      if (isFiniteFontSize(s)) sizes.push(s);
     }
   }
   if (sizes.length === 0) {
@@ -72,4 +72,14 @@ export function computeDocStats(
   const headingSizes = candidates.slice(0, maxLevels);
 
   return { medianFontSize, headingSizes };
+}
+
+export function computeDocStats(
+  pages: ReadonlyArray<RawPage>,
+  opts: DeterministicOptions = {},
+): DocStats {
+  const perPage = pages.map((p) =>
+    (p.items as ReadonlyArray<RawTextItem>).map((it) => it.fontSize),
+  );
+  return computeDocStatsFromFontSizes(perPage, opts);
 }
