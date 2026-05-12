@@ -45,6 +45,7 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0",
+    "docx": "^9.6",
     "pdfjs-dist": "^5.7",
     "zod": "^4.4.0"
   },
@@ -53,6 +54,8 @@
     "@biomejs/biome": "^2.4.0",
     "@changesets/cli": "^2.27.0",
     "@types/node": "^22.10.0",
+    "fast-xml-parser": "^5.8",
+    "jszip": "^3.10",
     "pdf-lib": "^1.17",
     "publint": "^0.3.0",
     "tsdown": "^0.22.0",
