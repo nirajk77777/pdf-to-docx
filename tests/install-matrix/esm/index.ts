@@ -7,23 +7,10 @@
 // reachable from a real consumer; adding an unexported value or removing
 // an exported type would break this check (also asserted by T-02-18).
 
-import {
-  generateDocx,
-  openPdf,
-  PdfEncryptedError,
-  PdfOpenError,
-} from "pdf-to-docx";
-import type {
-  Block,
-  DocumentAST,
-  PageContent,
-  TextRun,
-} from "pdf-to-docx";
+import type { Block, DocumentAST, PageContent, TextRun } from "pdf-to-docx";
+import { generateDocx, openPdf, PdfEncryptedError, PdfOpenError } from "pdf-to-docx";
 
-export async function consumerEntry(
-  astArg: DocumentAST,
-  pdfPath: string,
-): Promise<Buffer> {
+export async function consumerEntry(astArg: DocumentAST, pdfPath: string): Promise<Buffer> {
   // Use openPdf for type-resolution proof (do not actually call at type-check time).
   const _open: typeof openPdf = openPdf;
   void _open;
