@@ -88,15 +88,22 @@ type BlockInput =
 
 type TableBlockInput = {
   type: "table";
-  rows: { cells: { blocks: BlockInput[]; colSpan?: number; rowSpan?: number; header?: boolean }[] }[];
-  caption?: string;
+  rows: {
+    cells: {
+      blocks: BlockInput[];
+      colSpan?: number | undefined;
+      rowSpan?: number | undefined;
+      header?: boolean | undefined;
+    }[];
+  }[];
+  caption?: string | undefined;
 };
 
 export const TableCellSchema: z.ZodType<{
   blocks: BlockInput[];
-  colSpan?: number;
-  rowSpan?: number;
-  header?: boolean;
+  colSpan?: number | undefined;
+  rowSpan?: number | undefined;
+  header?: boolean | undefined;
 }> = z.object({
   blocks: z.lazy(() => z.array(BlockSchema)),
   colSpan: z.number().int().positive().optional(),
