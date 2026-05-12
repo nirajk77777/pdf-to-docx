@@ -34,6 +34,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:mem": "node --expose-gc --import tsx tests/mem/stress.test.ts",
+    "test:install-matrix": "bash scripts/install-matrix.sh",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
