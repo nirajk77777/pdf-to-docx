@@ -45,7 +45,13 @@ function toUint8Array(input: string | Buffer | Uint8Array): Uint8Array {
 export async function loadPdfDocument(
   input: string | Buffer | Uint8Array,
 ): Promise<PDFDocumentProxy> {
-  const data = toUint8Array(input);
+  let data: Uint8Array;
+  try {
+    data = toUint8Array(input);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new PdfOpenError(`Failed to read PDF input: ${msg}`, { cause: err });
+  }
   // `disableWorker` is a documented pdfjs option but is not surfaced on
   // DocumentInitParameters in v5's bundled .d.ts. The runtime still honors it
   // and it is required for the Node legacy build to avoid worker-thread setup.
@@ -54,13 +60,13 @@ export async function loadPdfDocument(
     useSystemFonts: true,
     ...({ disableWorker: true } as Record<string, unknown>),
   });
-  // We deliberately do NOT supply a password: pdfjs rejects with PasswordException,
-  // which we then map to our typed PdfEncryptedError below. The onPassword hook
-  // is registered but is a no-op (T-02-05 mitigation).
-  loadingTask.onPassword = (_reason: number) => {
-    // intentionally empty
-  };
-
+  // We deliberately do NOT register an `onPassword` handler. pdfjs's behavior
+  // (verified against v5.7 source `display/api.js` PasswordRequest handler):
+  // when `loadingTask.onPassword` is null/undefined, the PasswordException is
+  // re-thrown via `wrapReason(ex)` and rejects the loadingTask promise. If we
+  // registered a no-op handler, pdfjs would wait forever for an
+  // `updatePassword(...)` callback. T-02-05 mitigation: by not supplying a
+  // password we always reject for encrypted PDFs.
   try {
     return await loadingTask.promise;
   } catch (err) {
