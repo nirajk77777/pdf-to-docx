@@ -52,10 +52,7 @@ export async function processLlmPage(
 
   const rawText = await handle.getRawText(pageNumber);
   let v = validatePage(rawText, pc, validate);
-  ctx.logger?.info(
-    { page: pageNumber, dpi, ok: v.ok, reasons: v.reasons },
-    "validate",
-  );
+  ctx.logger?.info({ page: pageNumber, dpi, ok: v.ok, reasons: v.reasons }, "validate");
   if (v.ok) return { pc, flagged: false, retried: false };
 
   // Attempt 2 — re-render at retryDpi, replace unconditionally.

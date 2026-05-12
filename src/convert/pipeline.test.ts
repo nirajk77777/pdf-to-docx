@@ -42,19 +42,15 @@ function ctxFor(
 ): RunContext {
   const opts = parseConvertOptions({});
   const merged = { ...opts, ...overrides };
-  return signal === undefined
-    ? { options: merged }
-    : { options: merged, signal };
+  return signal === undefined ? { options: merged } : { options: merged, signal };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  (fakeHandle.renderPage as ReturnType<typeof vi.fn>).mockImplementation(
-    async () => Buffer.from("png"),
+  (fakeHandle.renderPage as ReturnType<typeof vi.fn>).mockImplementation(async () =>
+    Buffer.from("png"),
   );
-  (fakeHandle.getRawText as ReturnType<typeof vi.fn>).mockResolvedValue(
-    "raw text",
-  );
+  (fakeHandle.getRawText as ReturnType<typeof vi.fn>).mockResolvedValue("raw text");
 });
 
 describe("processLlmPage", () => {
@@ -77,9 +73,7 @@ describe("processLlmPage", () => {
   });
 
   it("validation fails then passes on retry → not flagged, retried, retry pc replaces", async () => {
-    cvMock
-      .mockResolvedValueOnce(makePc("attempt-1"))
-      .mockResolvedValueOnce(makePc("attempt-2"));
+    cvMock.mockResolvedValueOnce(makePc("attempt-1")).mockResolvedValueOnce(makePc("attempt-2"));
     vpMock
       .mockReturnValueOnce({ ok: false, reasons: ["recall_low"], checks: {} })
       .mockReturnValueOnce({ ok: true, reasons: [], checks: {} });
@@ -100,9 +94,7 @@ describe("processLlmPage", () => {
   });
 
   it("retry also fails → flagged=true, retried=true; NO third attempt; pc is second attempt", async () => {
-    cvMock
-      .mockResolvedValueOnce(makePc("attempt-1"))
-      .mockResolvedValueOnce(makePc("attempt-2"));
+    cvMock.mockResolvedValueOnce(makePc("attempt-1")).mockResolvedValueOnce(makePc("attempt-2"));
     vpMock
       .mockReturnValueOnce({ ok: false, reasons: ["recall_low"], checks: {} })
       .mockReturnValueOnce({ ok: false, reasons: ["lcs_low"], checks: {} });
@@ -121,12 +113,7 @@ describe("processLlmPage", () => {
   it("noValidate=true → no validatePage call, no retry, returns first attempt", async () => {
     cvMock.mockResolvedValueOnce(makePc("attempt-1"));
 
-    const result = await processLlmPage(
-      ctxFor({ noValidate: true }),
-      fakeHandle,
-      1,
-      fakeModel,
-    );
+    const result = await processLlmPage(ctxFor({ noValidate: true }), fakeHandle, 1, fakeModel);
 
     expect(result.flagged).toBe(false);
     expect(result.retried).toBe(false);
@@ -139,18 +126,16 @@ describe("processLlmPage", () => {
     const ac = new AbortController();
     ac.abort(new Error("aborted-before-entry"));
 
-    await expect(
-      processLlmPage(ctxFor({}, ac.signal), fakeHandle, 1, fakeModel),
-    ).rejects.toThrow();
+    await expect(processLlmPage(ctxFor({}, ac.signal), fakeHandle, 1, fakeModel)).rejects.toThrow();
     expect(cvMock).not.toHaveBeenCalled();
   });
 
   it("convertPage throws → error propagates; no validation; no retry", async () => {
     cvMock.mockRejectedValueOnce(new Error("upstream-llm-error"));
 
-    await expect(
-      processLlmPage(ctxFor(), fakeHandle, 1, fakeModel),
-    ).rejects.toThrow(/upstream-llm-error/);
+    await expect(processLlmPage(ctxFor(), fakeHandle, 1, fakeModel)).rejects.toThrow(
+      /upstream-llm-error/,
+    );
     expect(cvMock).toHaveBeenCalledTimes(1);
     expect(vpMock).not.toHaveBeenCalled();
   });
