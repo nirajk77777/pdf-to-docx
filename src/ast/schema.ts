@@ -14,7 +14,7 @@ export const TextRunSchema = z.object({
   fontFamily: z.string().optional(),
   color: z.string().optional(),
   equation: z.boolean().optional(),
-  href: z.url().optional(),
+  href: z.url({ protocol: /^https?:$/ }).optional(),
 });
 
 export const HeadingBlockSchema = z.object({
