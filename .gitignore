@@ -1,12 +1,5 @@
 node_modules
 dist
-coverage
-*.log
+.env
 .DS_Store
-.tshy/
-.tshy-build/
-docs/
-pnpm-debug.log*
-.planning/
-.claude/
-CLAUDE.md
+coverage
