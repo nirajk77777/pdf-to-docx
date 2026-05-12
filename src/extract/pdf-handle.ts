@@ -18,6 +18,7 @@ interface PdfMetadataInfo {
 }
 
 export class PdfHandle {
+  #closed = false;
   constructor(private readonly pdfDocument: PDFDocumentProxy) {}
 
   get numPages(): number {
@@ -86,11 +87,13 @@ export class PdfHandle {
     return result;
   }
 
-  // Task 2 step-0 spike result: IDEMPOTENT.
-  // pdfjs-dist@5.7.x `PDFDocumentProxy.destroy()` resolves cleanly when called
-  // a second time, so we do NOT need a `#closed` guard. The contract is still
-  // enforced by extract.test.ts ("a second call does not throw").
+  // Task 2 step-0 spike result: pdfjs-dist@5.7.x `destroy()` is currently
+  // IDEMPOTENT, but we add a `#closed` guard anyway (WR-06) so an upstream
+  // change to reject on second `destroy()` cannot regress the contract or
+  // surface as an unhandled rejection in consumer code. Cheap insurance.
   async close(): Promise<void> {
+    if (this.#closed) return;
+    this.#closed = true;
     await this.pdfDocument.destroy();
   }
 }
