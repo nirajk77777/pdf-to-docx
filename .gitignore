@@ -4,3 +4,5 @@ dist
 .DS_Store
 coverage
 .planning
+tests/fixtures/pdf-scripts/.cache/
+*.tgz
