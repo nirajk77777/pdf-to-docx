@@ -27,10 +27,15 @@ function toUint8Array(input: string | Buffer | Uint8Array): Uint8Array {
   if (typeof input === "string") {
     return new Uint8Array(readFileSync(input));
   }
+  // Defensive copy: pdfjs treats the data buffer as owned (display/api.js may
+  // mutate it for parsing). Returning a view over the caller's backing
+  // ArrayBuffer is a footgun for library consumers who later read/reuse the
+  // input. The extra allocation is negligible vs. parse cost. See WR-03 in
+  // 02-REVIEW.md.
   if (input instanceof Buffer) {
-    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    return new Uint8Array(input); // copies
   }
-  return input;
+  return new Uint8Array(input); // copies
 }
 
 /**
