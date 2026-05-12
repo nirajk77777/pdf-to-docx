@@ -9,7 +9,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 ## Phases
 
 - [x] **Phase 1: Foundations (AST, Options, Context, CI)** — Freeze the shared semantic AST and the cross-cutting `RunContext`/`Telemetry`/`RunReport` shapes before anything depends on them; stand up CI matrix and Node `>=22.12` enforcement. ✓ 2026-05-12
-- [ ] **Phase 2: Extract + Generate (parallel)** — Implement the only pdfjs-dist consumer (`extract/`) and, in parallel, the AST-only DOCX generator (`generate/`) with a single shared numbering bank; dual ESM+CJS publish scaffold.
+- [x] **Phase 2: Extract + Generate (parallel)** — Implement the only pdfjs-dist consumer (`extract/`) and, in parallel, the AST-only DOCX generator (`generate/`) with a single shared numbering bank; dual ESM+CJS publish scaffold. ✓ 2026-05-12
 - [ ] **Phase 3: Deterministic Backbone + Triage** — Produce the first end-to-end PDF → DOCX conversion with no LLM: doc-wide font stats, line/block grouping, classification, run merging, alignment, hyperlinks, plus pure per-page triage signals.
 - [ ] **Phase 4: LLM Branch (Anthropic) + Validate (parallel)** — Bring the vision-LLM page path online with Anthropic as the first provider (LCD JSON Schema, forced tool-use, structured output → AST), plus the multi-check hallucination validator with PUA/empty-text skip rules.
 - [ ] **Phase 5: Orchestration** — Wire extract → triage → branch → validate → generate into the single internal pipeline; bounded LLM concurrency, one-shot re-render-on-validation-failure retry, optional cost guard, 5% double-pipeline diff sample, public `convert()` entry.
@@ -110,7 +110,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundations (AST, Options, Context, CI) | 3/3 | Complete | 2026-05-12 |
-| 2. Extract + Generate | 0/3 | Planned | - |
+| 2. Extract + Generate | 3/3 | Complete | 2026-05-12 |
 | 3. Deterministic Backbone + Triage | 0/0 | Not started | - |
 | 4. LLM Branch (Anthropic) + Validate | 0/0 | Not started | - |
 | 5. Orchestration | 0/0 | Not started | - |
