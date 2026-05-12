@@ -49,6 +49,7 @@
     "@langchain/core": "^1.1",
     "@napi-rs/canvas": "^1.0",
     "docx": "^9.6",
+    "p-limit": "^7.1.0",
     "pdfjs-dist": "^5.7",
     "zod": "^4.4.0"
   },
