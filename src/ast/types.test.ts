@@ -37,10 +37,17 @@ describe("AST exhaustiveness (compile-time)", () => {
           return "h";
         case "paragraph":
           return "p";
-        // Missing: list, table, image, pageBreak, horizontalRule.
-        // assertNever rejects the remaining union — this LINE must be a type error:
-        // @ts-expect-error -- incomplete switch on Block discriminant; remaining variants are not `never`.
+        case "list":
+          return "l";
+        case "table":
+          return "t";
+        case "image":
+          return "i";
+        case "pageBreak":
+          return "pb";
+        // intentionally missing "horizontalRule" — block is still HorizontalRuleBlock in default
         default:
+          // @ts-expect-error -- Block is not narrowed to never because horizontalRule is unhandled
           return assertNever(b);
       }
     }
