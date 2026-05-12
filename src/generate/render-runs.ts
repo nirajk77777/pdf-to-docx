@@ -17,7 +17,15 @@ export function renderRun(run: TextRun): RenderedRun {
   const opts: Record<string, unknown> = { text: run.text };
   if (run.bold !== undefined) opts.bold = run.bold;
   if (run.italic !== undefined) opts.italics = run.italic;
-  if (run.underline !== undefined) opts.underline = run.underline ? {} : undefined;
+  // Only install the docx `underline` key when AST `underline === true`. Per
+  // the file invariant (header), keys are only added when the AST field is
+  // defined AND meaningful. Writing `opts.underline = undefined` when
+  // `run.underline === false` would (a) violate exactOptionalPropertyTypes,
+  // (b) still install the key on the options object, and (c) risk diverging
+  // XML output vs. simply omitting the key — undermining GEN-11 byte-equality
+  // when a det page sets `underline: undefined` and an llm page sets
+  // `underline: false`. See BL-02 in 02-REVIEW.md.
+  if (run.underline === true) opts.underline = {};
   if (run.strike !== undefined) opts.strike = run.strike;
   if (run.superscript !== undefined) opts.superScript = run.superscript;
   if (run.subscript !== undefined) opts.subScript = run.subscript;
