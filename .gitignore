@@ -8,6 +8,7 @@ tests/fixtures/pdf-scripts/.cache/
 *.tgz
 tests/install-matrix/*/node_modules/
 tests/install-matrix/*/out.docx
+/out.docx
 tests/install-matrix/*/package-lock.json
 tests/install-matrix/nextjs/.next/
 tests/install-matrix/nextjs/next-env.d.ts

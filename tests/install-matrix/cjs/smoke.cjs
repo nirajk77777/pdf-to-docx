@@ -2,6 +2,7 @@
 
 const { generateDocx } = require("pdf-to-docx");
 const fs = require("node:fs");
+const path = require("node:path");
 const ast = require("./tiny-ast.cjs");
 
 (async () => {
@@ -14,7 +15,10 @@ const ast = require("./tiny-ast.cjs");
     console.error("smoke fail: output is not a ZIP (PK\\x03\\x04)");
     process.exit(1);
   }
-  fs.writeFileSync("out.docx", buf);
+  // Anchor relative to this script so a dev running it from repo root does
+  // not drop `out.docx` outside the gitignored install-matrix subtree.
+  // See WR-07 in 02-REVIEW.md.
+  fs.writeFileSync(path.join(__dirname, "out.docx"), buf);
   console.log(`CJS smoke ok: bytes=${buf.length}`);
 })().catch((e) => {
   console.error(e);
