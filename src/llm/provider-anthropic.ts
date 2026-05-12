@@ -17,6 +17,7 @@
  * maps to PageContent via mapLlmBlocksToPageContent.
  */
 import { ChatAnthropic } from "@langchain/anthropic";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import type { PageContent } from "../ast/index.js";
 import { mapLlmBlocksToPageContent } from "./map-to-page.js";
@@ -51,9 +52,13 @@ export function createAnthropicChatModel(opts: AnthropicOpts = {}): ChatAnthropi
 }
 
 export async function convertPage(
-  model: ChatAnthropic,
+  model: BaseChatModel,
   input: { pngBuffer: Buffer; pageNumber: number },
+  config?: { signal?: AbortSignal },
 ): Promise<PageContent> {
+  if (typeof model.bindTools !== "function") {
+    throw new Error("Provided chat model does not implement bindTools (required for forced submit_page tool use)");
+  }
   const bound = model.bindTools([SUBMIT_PAGE_TOOL], {
     tool_choice: "submit_page",
   });
@@ -68,7 +73,8 @@ export async function convertPage(
       { type: "text", text: `Extract the content of page ${input.pageNumber}.` },
     ],
   });
-  const ai = await bound.invoke([new SystemMessage(SYSTEM_PROMPT), message]);
+  const invokeConfig = config?.signal ? { signal: config.signal } : undefined;
+  const ai = await bound.invoke([new SystemMessage(SYSTEM_PROMPT), message], invokeConfig);
   const call = ai.tool_calls?.[0];
   if (!call || call.name !== "submit_page") {
     throw new Error(`LLM did not call submit_page (got: ${call?.name ?? "none"})`);
