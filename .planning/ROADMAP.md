@@ -11,7 +11,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 - [x] **Phase 1: Foundations (AST, Options, Context, CI)** — Freeze the shared semantic AST and the cross-cutting `RunContext`/`Telemetry`/`RunReport` shapes before anything depends on them; stand up CI matrix and Node `>=22.12` enforcement. ✓ 2026-05-12
 - [x] **Phase 2: Extract + Generate (parallel)** — Implement the only pdfjs-dist consumer (`extract/`) and, in parallel, the AST-only DOCX generator (`generate/`) with a single shared numbering bank; dual ESM+CJS publish scaffold. ✓ 2026-05-12
 - [x] **Phase 3: Deterministic Backbone + Triage** — Produce the first end-to-end PDF → DOCX conversion with no LLM: doc-wide font stats, line/block grouping, classification, run merging, alignment, hyperlinks, plus pure per-page triage signals. ✓ 2026-05-12
-- [ ] **Phase 4: LLM Branch (Anthropic) + Validate (parallel)** — Bring the vision-LLM page path online with Anthropic as the first provider (LCD JSON Schema, forced tool-use, structured output → AST), plus the multi-check hallucination validator with PUA/empty-text skip rules.
+- [x] **Phase 4: LLM Branch (Anthropic) + Validate (parallel)** — Bring the vision-LLM page path online with Anthropic as the first provider (LCD JSON Schema, forced tool-use, structured output → AST), plus the multi-check hallucination validator with PUA/empty-text skip rules. (completed 2026-05-12)
 - [ ] **Phase 5: Orchestration** — Wire extract → triage → branch → validate → generate into the single internal pipeline; bounded LLM concurrency, one-shot re-render-on-validation-failure retry, optional cost guard, 5% double-pipeline diff sample, public `convert()` entry.
 - [ ] **Phase 6: Remaining Providers + CLI** — Add `OpenAIProvider` and `GoogleProvider` (`@google/genai` v2) behind the same `LlmProvider` interface; ship the CLI; three-provider CI smoke on every PR.
 - [ ] **Phase 7: Corpus, Quality Numbers, npm Publish** — License-audited public test corpus, measurable quality numbers in README, memory stress test as release-blocker, MIT license, GitHub public repo, npm publish under semver.
@@ -72,8 +72,8 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
   3. The system prompt enforces the three rules verbatim — exact text (no paraphrasing or typo correction), natural reading order (finish a column before moving on), skip page artifacts (page numbers, running headers/footers, watermarks) — and is captured as a single source-of-truth constant.
   4. `validatePage(rawText, pageContent)` runs token recall, ordered LCS ratio, numeric-token multiset equality, and length ratio against configurable thresholds; pages with empty raw text or PUA-character ratio > 2% are skipped with "no validation baseline" noted; validation failures **flag** the page (do not fail the conversion).
 **Plans**: 2 plans
-- [ ] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
-- [ ] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
+- [x] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
+- [x] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
 
 ### Phase 5: Orchestration
 **Goal**: The library entry `convert(input, output, options)` runs the full hybrid pipeline end-to-end with bounded concurrency, a single retry feedback loop, and an assembled run report.
@@ -86,8 +86,8 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
   4. A `--pages 1-10,15,20-22` subset converts only those pages; the 5% double-pipeline diff sample runs both pipelines on a small random fraction of deterministic-eligible pages and records structural disagreement for ongoing triage calibration.
   5. `ConvertOptions` is Zod-validated with deep-merged precedence (defaults < config file < programmatic options < CLI flags) and the public type exports (`Block`, `TextRun`, `PageContent`, `DocumentAST`, `ConvertOptions`, `RunReport`, `TriageDecision`) are stable from `src/index.ts`. The LLM chat-model parameter is typed as LangChain's `BaseChatModel`.
 **Plans**: 2 plans
-- [ ] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
-- [ ] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
+- [x] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
+- [x] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
 
 ### Phase 6: Remaining Providers + CLI
 **Goal**: All three LLM providers (Anthropic, OpenAI, Google) work day-one through the same interface, exercised in CI on every PR, and end users can drive a conversion from the shell.
@@ -123,7 +123,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 | 1. Foundations (AST, Options, Context, CI) | 3/3 | Complete | 2026-05-12 |
 | 2. Extract + Generate | 3/3 | Complete | 2026-05-12 |
 | 3. Deterministic Backbone + Triage | 0/0 | Not started | - |
-| 4. LLM Branch (Anthropic) + Validate | 0/0 | Not started | - |
+| 4. LLM Branch (Anthropic) + Validate | 2/2 | Complete   | 2026-05-12 |
 | 5. Orchestration | 0/0 | Not started | - |
 | 6. Remaining Providers + CLI | 0/0 | Not started | - |
 | 7. Corpus, Quality Numbers, npm Publish | 0/0 | Not started | - |

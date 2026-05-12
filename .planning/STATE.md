@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-last_updated: "2026-05-12T20:50:00.000Z"
+status: verifying
+last_updated: "2026-05-12T18:07:59.187Z"
 progress:
   total_phases: 7
-  completed_phases: 3
-  total_plans: 12
-  completed_plans: 9
-  percent: 43
+  completed_phases: 4
+  total_plans: 11
+  completed_plans: 11
+  percent: 100
 ---
 
 # STATE — pdf-to-docx
@@ -20,16 +20,17 @@ progress:
 
 **Core value:** A converted DOCX faithfully reproduces the source PDF's content and reading order — no hallucinated text, no silently dropped pages. Quality is the product.
 
-**Current focus:** Phase 04 — LLM Branch (Anthropic) + Validate (next)
+**Current focus:** Phase 4 — llm-branch-anthropic-validate-parallel
 
 ## Current Position
 
-Phase: 03 (deterministic-backbone-triage) — COMPLETE ✓
+Phase: 4 (llm-branch-anthropic-validate-parallel) — EXECUTING
+Plan: 2 of 2
 Next: Phase 04 — LLM Branch (Anthropic) + Validate (parallel)
 
 - **Milestone:** v1
 - **Phase:** Phase 3 complete → Phase 4 next
-- **Status:** Ready to plan/execute Phase 4
+- **Status:** Phase complete — ready for verification
 - **Progress:** Phase 3/7 complete · 9/9 plans complete to date
 
 ```
@@ -59,6 +60,7 @@ Next: Phase 04 — LLM Branch (Anthropic) + Validate (parallel)
 - LCD JSON Schema for LLM tool-use (no `oneOf`/`anyOf`/recursive `$ref`) so the same schema works for all three providers.
 - All three LLM providers exercised in CI from when each is added (no provider drift).
 - License: MIT.
+- **LLM abstraction reversal (2026-05-12, pre-Phase-4):** Use LangChain.js `BaseChatModel` (`@langchain/core` + `@langchain/anthropic` / `@langchain/openai` / `@langchain/google-genai`) as the chat-model contract. No project-owned `LlmProvider` interface. LangChain.js is in-scope **only** as the chat-model/tool-binding layer — no agents, chains, RAG, retrievers, or memory. Overturns the prior "no frameworks, provider SDKs directly" decision; PROJECT.md, CLAUDE.md, plan.md, ROADMAP.md (Phase 4 SC#1/SC#2, Phase 5 SC#5, Phase 6 SC#1) updated to match.
 
 ### Phase 1 decisions (locked)
 

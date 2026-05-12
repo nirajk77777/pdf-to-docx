@@ -39,7 +39,7 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 
 ### Out of Scope
 
-- **Agent frameworks / LangChain / orchestration layers** — the pipeline is a deterministic DAG with one LLM call in one branch; adding agents adds latency, cost, and non-determinism without benefit
+- **Agent / RAG / chain orchestration** — the pipeline is a deterministic DAG with one LLM call in one branch; LangChain.js is used **only** as the chat-model + tool-binding abstraction (`BaseChatModel`, `.bindTools()`), not for agents, chains, RAG, memory, or routing.
 - **LLM-level memory, chains, or tool routing** — LLM is a pure function: image in, structured JSON out; all decisions made by orchestrator code
 - **Native OMML equation rendering** — LaTeX-as-plain-text is sufficient for v1; OMML XML injection deferred until a real use case demands it
 - **Deterministic table extractor** — all table-bearing pages route to LLM in v1; rule-based table extraction added only if token cost becomes a real problem
@@ -53,7 +53,7 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 
 - **Reference design:** Full architecture is captured in `plan.md` at the project root — the 6 components (Extract, Triage, Deterministic, LLM, Validate, Generate), the shared AST, orchestration, and architectural principles. PROJECT.md and the roadmap derive from that plan.
 - **Architectural principles to preserve** (from plan.md):
-  - No agents, no frameworks — deterministic DAG, plain TypeScript, provider SDKs directly
+  - No agents, no RAG, no chains — deterministic DAG. LangChain.js is used **only** as the chat-model + tool-binding abstraction (`BaseChatModel` + `.bindTools()`), never for agent/chain/RAG layers
   - LLM as a pure function — structured output via tool-use, no chains
   - Shared AST as the only contract between pipelines
   - One feedback loop only — single retry on LLM, no elaborate recovery
@@ -67,7 +67,7 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 - **PDF parsing**: `pdfjs-dist` — chosen for structured-layout access and rendering
 - **Canvas**: `@napi-rs/canvas` — no native build pain, works on serverless
 - **DOCX generation**: `docx` (dolanmiu) — no first-class equation support (informs OMML out-of-scope decision)
-- **LLM SDKs**: `@anthropic-ai/sdk`, `openai`, `@google/genai` — provider clients used directly, no abstraction framework. (Note: `@google/generative-ai` was deprecated 2025-11-30; use `@google/genai` instead.)
+- **LLM abstraction**: `@langchain/core` + provider packages (`@langchain/anthropic`, `@langchain/openai`, `@langchain/google-genai`) — `BaseChatModel` is the contract callers consume; we use `.bindTools()` for forced structured output. (LangChain wraps `@google/genai` under the hood; the deprecated `@google/generative-ai` is still forbidden.)
 - **Node version**: `>=22.12` — Node 20 reached EOL on 2026-04-30
 - **pdfjs-dist v5 in Node**: import from legacy build path (`pdfjs-dist/legacy/build/pdf.mjs`) with a custom `CanvasFactory` backed by `@napi-rs/canvas`
 - **Concurrency**: `p-limit` — bounded LLM concurrency
@@ -81,9 +81,9 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 |----------|-----------|---------|
 | Hybrid per-page routing (deterministic + LLM) over single-strategy | Best quality-to-cost ratio: clean pages don't need a vision model; complex pages need one | — Pending |
 | Shared semantic AST as the only pipeline contract | Lets pipelines plug into one generator; enables future pipelines (OCR, etc.) without refactor | — Pending |
-| No agent/orchestration framework | Adds latency, cost, non-determinism; deterministic DAG fits this problem shape | — Pending |
+| LangChain.js as the chat-model abstraction (thick) | Standardizes the three providers (`ChatAnthropic` / `ChatOpenAI` / `ChatGoogleGenerativeAI`) behind one `BaseChatModel` interface with built-in tool-binding and retries; no agents/chains/RAG | — Pending |
 | LLM output forced through structured tool-use | More reliable than parsing free-form output; maps directly to AST | — Pending |
-| Multi-provider (Anthropic + OpenAI + Google) day 1 | OSS users have different provider preferences; pluggable interface is core value | — Pending |
+| Multi-provider (Anthropic + OpenAI + Google) day 1 | OSS users have different provider preferences; LangChain `BaseChatModel` provides the pluggable interface | — Pending |
 | Ship as both CLI and library | CLI for end users, library for embedding into other Node tools | — Pending |
 | Equations as plain-text LaTeX, not OMML | Ships faster; OMML XML injection deferred until demand | — Pending |
 | Tables handled exclusively by LLM in v1 | Avoids building a complex deterministic table extractor before knowing if it's worth it | — Pending |

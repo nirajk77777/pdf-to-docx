@@ -12,3 +12,4 @@ tests/install-matrix/*/out.docx
 tests/install-matrix/*/package-lock.json
 tests/install-matrix/nextjs/.next/
 tests/install-matrix/nextjs/next-env.d.tstmp/
+tmp

@@ -81,7 +81,7 @@ For pages routed to LLM:
 5. Ask the model to return **per-block confidence and overall page confidence**. Below-threshold pages get flagged in the run report.
 6. Map the tool's input directly to `PageContent` — no parsing logic in the happy path.
 
-Make the model client an interface so Claude / GPT-5 / Gemini can be swapped behind one function: `convertPageWithLLM(pngBuffer, pageNumber) → PageContent`.
+Callers consume LangChain's `BaseChatModel` directly: `ChatAnthropic` (Phase 4), `ChatOpenAI` (Phase 6), `ChatGoogleGenerativeAI` (Phase 6) are all swap-in replacements. The page-conversion call is `model.bindTools([toolDef]).invoke(messages, { signal })`. No project-owned `LlmProvider` interface — LangChain's `BaseChatModel` IS the interface.
 
 ### 5. Validate (the hallucination defense)
 
@@ -169,7 +169,7 @@ Run pages through the LLM with bounded concurrency (e.g. 4–8 in-flight) so a 1
 
 ## Architectural principles to preserve
 
-- **No agents, no frameworks.** This is a deterministic DAG with one LLM call in the middle of one branch. Plain TypeScript, provider SDK directly, `p-limit` for concurrency. Adding an agent layer or LangChain adds latency, cost, non-determinism, and debugging surface area without benefit for this problem shape.
+- **No agents, no chains, no RAG.** This is a deterministic DAG with one LLM call in the middle of one branch. LangChain.js is used **only** as the chat-model + tool-binding abstraction (`BaseChatModel`, `.bindTools()`) — never `AgentExecutor`, `RunnableSequence` orchestration, retrievers, or memory. Plain TypeScript for orchestration, `p-limit` for concurrency.
 - **LLM as a pure function.** Image in, structured JSON out. No memory, no chains, no tool routing at the LLM level. All decisions are made by the orchestrator in code.
 - **Shared AST as the only contract.** The two pipelines never reference each other's internals. New pipelines (e.g. a Tesseract-based one for cheap OCR) can be added by emitting the same shape.
 - **One feedback loop only.** A single retry around the LLM call (rate-limit backoff + one re-render-at-higher-DPI retry on validation failure). Anything more elaborate is YAGNI until a real failure mode demands it.
@@ -180,7 +180,7 @@ Run pages through the LLM with bounded concurrency (e.g. 4–8 in-flight) so a 1
 - `pdfjs-dist` — PDF parsing + rendering
 - `@napi-rs/canvas` — Node canvas for rasterization (no native build pain, works on serverless)
 - `docx` (dolanmiu) — DOCX generation
-- `@anthropic-ai/sdk` (or `openai` / `@google/generative-ai`) — vision LLM client
+- `@langchain/core` + `@langchain/anthropic` (Phase 4) / `@langchain/openai`, `@langchain/google-genai` (Phase 6) — vision LLM clients via `BaseChatModel`. (The deprecated `@google/generative-ai` is not used; `@langchain/google-genai` wraps the current `@google/genai` v2.)
 - `p-limit` — bounded concurrency for LLM calls
 - `tsx` or `ts-node` for dev runs
 
