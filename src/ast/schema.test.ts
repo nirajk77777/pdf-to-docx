@@ -102,7 +102,9 @@ describe("z.toJSONSchema(BlockSchema) — callability (LCD transformation deferr
   it("is callable and returns a non-null object", () => {
     // Phase 1 asserts callability only. Phase 4 will add an LCD transformer that strips
     // oneOf/anyOf/$ref/recursive cycles so the schema is acceptable to the LLM tool-use APIs.
-    const schema = z.toJSONSchema(BlockSchema);
+    // `unrepresentable: "any"` maps z.instanceof(Uint8Array) → {} (any) which is acceptable
+    // for Phase 1; the Phase 4 LCD transformer will substitute a base64 string schema.
+    const schema = z.toJSONSchema(BlockSchema, { unrepresentable: "any" });
     expect(schema).toBeTruthy();
     expect(typeof schema).toBe("object");
     expect(schema).not.toBeNull();
