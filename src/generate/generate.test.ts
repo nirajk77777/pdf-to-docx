@@ -109,7 +109,8 @@ describe("GEN-08 hyperlinks emit w:hyperlink with resolvable r:id", () => {
   it("rels contains a hyperlink target matching the href", async () => {
     const buf = await generateDocx(goldenFull);
     const insp = await inspectDocx(buf);
-    const m = insp.raw.docXml.match(/<w:hyperlink\s+r:id="([^"]+)"/);
+    // w:hyperlink may carry intervening attributes (w:history, etc.) before r:id.
+    const m = insp.raw.docXml.match(/<w:hyperlink[^>]*\sr:id="([^"]+)"/);
     expect(m).not.toBeNull();
     const rid = (m as RegExpMatchArray)[1];
     const relRe = new RegExp(`Id="${rid}"[^>]*Target="https://example\\.com"`);
