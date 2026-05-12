@@ -9,6 +9,7 @@ import type {
   ImageBlockSchema,
   ListBlockSchema,
   ListItemSchema,
+  ListStyleSchema,
   PageBreakBlockSchema,
   PageContentSchema,
   ParagraphBlockSchema,
@@ -19,6 +20,7 @@ import type {
 } from "./schema.js";
 
 export type Alignment = z.infer<typeof AlignmentSchema>;
+export type ListStyle = z.infer<typeof ListStyleSchema>;
 export type TextRun = z.infer<typeof TextRunSchema>;
 export type HeadingBlock = z.infer<typeof HeadingBlockSchema>;
 export type ParagraphBlock = z.infer<typeof ParagraphBlockSchema>;

@@ -2,6 +2,14 @@ import { z } from "zod";
 
 export const AlignmentSchema = z.enum(["left", "center", "right", "justify"]);
 
+export const ListStyleSchema = z.enum([
+  "bullet",
+  "decimal",
+  "lowerAlpha",
+  "lowerRoman",
+  "upperRoman",
+]);
+
 export const TextRunSchema = z.object({
   text: z.string(),
   bold: z.boolean().optional(),
@@ -46,6 +54,7 @@ export const ListItemSchema = z.object({
 export const ListBlockSchema = z.object({
   type: z.literal("list"),
   ordered: z.boolean(),
+  listStyle: ListStyleSchema.optional(),
   items: z.array(ListItemSchema),
 });
 

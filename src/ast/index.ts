@@ -9,6 +9,7 @@ export type {
   ImageBlock,
   ListBlock,
   ListItem,
+  ListStyle,
   PageBreakBlock,
   PageContent,
   ParagraphBlock,

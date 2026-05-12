@@ -39,6 +39,11 @@ describe("PdfHandle.getRawPage", () => {
       }
       expect(typeof raw.hasImages).toBe("boolean");
       expect(Array.isArray(raw.drawingOps)).toBe(true);
+      expect(typeof raw.pageWidth).toBe("number");
+      expect(raw.pageWidth).toBeGreaterThan(0);
+      expect(typeof raw.pageHeight).toBe("number");
+      expect(raw.pageHeight).toBeGreaterThan(0);
+      expect(Array.isArray(raw.linkAnnotations)).toBe(true);
     } finally {
       await pdf.close();
     }
