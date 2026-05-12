@@ -77,10 +77,48 @@ function readTransform(t: unknown): [number, number, number, number, number, num
   return [num(t[0]), num(t[1]), num(t[2]), num(t[3]), num(t[4]), num(t[5])];
 }
 
+// pdfjs renders text items with an anonymized `fontName` (e.g. "g_d0_f1") that
+// loses the real PostScript base font. The real font dictionary is resolved
+// after `getOperatorList()` runs and lives in `page.commonObjs`; it carries
+// authoritative `bold` / `italic` booleans plus the base `name` (e.g.
+// "Helvetica-Bold"). We prefer that source when available and fall back to a
+// substring heuristic over the anonymized fontName + textContent style's
+// `fontFamily` so that PDFs whose fonts haven't been materialized (rare —
+// most paths trigger getOperatorList in extractRawPage) still get a best-
+// effort flag.
+interface CommonObjsLike {
+  has(name: string): boolean;
+  get(name: string): unknown;
+}
+
+interface ResolvedFontLike {
+  bold?: unknown;
+  italic?: unknown;
+  name?: unknown;
+  loadedName?: unknown;
+}
+
 function inferFontFlags(
   fontName: string,
   styles: Record<string, PdfStyleLike | undefined> | undefined,
+  commonObjs: CommonObjsLike | undefined,
 ): { bold: boolean; italic: boolean } {
+  // Primary source: pdfjs's resolved font dict.
+  if (commonObjs !== undefined && fontName.length > 0 && commonObjs.has(fontName)) {
+    const obj = commonObjs.get(fontName) as ResolvedFontLike | null;
+    if (obj !== null && typeof obj === "object") {
+      const baseName = typeof obj.name === "string" ? obj.name.toLowerCase() : "";
+      const loadedName = typeof obj.loadedName === "string" ? obj.loadedName.toLowerCase() : "";
+      const haystack = `${baseName} ${loadedName}`;
+      const explicitBold = typeof obj.bold === "boolean" ? obj.bold : false;
+      const explicitItalic = typeof obj.italic === "boolean" ? obj.italic : false;
+      return {
+        bold: explicitBold || /bold|heavy|black/.test(haystack),
+        italic: explicitItalic || /italic|oblique/.test(haystack),
+      };
+    }
+  }
+  // Fallback: anonymized fontName + textContent style fontFamily.
   const family =
     typeof styles?.[fontName]?.fontFamily === "string"
       ? (styles[fontName]?.fontFamily as string).toLowerCase()
@@ -146,6 +184,18 @@ export async function extractRawPage(page: PDFPageProxy, pageNumber: number): Pr
     styles?: Record<string, PdfStyleLike | undefined>;
   };
 
+  // We MUST call getOperatorList BEFORE inferring font flags so that
+  // page.commonObjs is populated with the resolved Font objects (which carry
+  // authoritative bold/italic booleans). pdfjs anonymizes the per-item
+  // `fontName` to opaque tokens like "g_d0_f1"; only commonObjs resolves
+  // those back to the real PostScript names like "Helvetica-Bold".
+  const opList = (await page.getOperatorList()) as unknown as {
+    fnArray: number[];
+    argsArray: unknown[][];
+  };
+
+  const commonObjs = (page as unknown as { commonObjs?: CommonObjsLike }).commonObjs;
+
   const items: RawTextItem[] = [];
   for (const raw of textContent.items) {
     if (raw === null || typeof raw !== "object") continue;
@@ -154,7 +204,7 @@ export async function extractRawPage(page: PDFPageProxy, pageNumber: number): Pr
     const [a, b, c, d, e, f] = readTransform(it.transform);
     const fontName = typeof it.fontName === "string" ? it.fontName : "";
     const fontSize = Math.hypot(c, d) || Math.abs(d) || Math.abs(a) || 0;
-    const flags = inferFontFlags(fontName, textContent.styles);
+    const flags = inferFontFlags(fontName, textContent.styles, commonObjs);
     items.push({
       text: it.str,
       x: e,
@@ -168,11 +218,6 @@ export async function extractRawPage(page: PDFPageProxy, pageNumber: number): Pr
       rotated: b !== 0 || c !== 0,
     });
   }
-
-  const opList = (await page.getOperatorList()) as unknown as {
-    fnArray: number[];
-    argsArray: unknown[][];
-  };
   const fns = opList.fnArray;
   const args = opList.argsArray;
 
