@@ -67,7 +67,9 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 - **PDF parsing**: `pdfjs-dist` — chosen for structured-layout access and rendering
 - **Canvas**: `@napi-rs/canvas` — no native build pain, works on serverless
 - **DOCX generation**: `docx` (dolanmiu) — no first-class equation support (informs OMML out-of-scope decision)
-- **LLM SDKs**: `@anthropic-ai/sdk`, `openai`, `@google/generative-ai` — provider clients used directly, no abstraction framework
+- **LLM SDKs**: `@anthropic-ai/sdk`, `openai`, `@google/genai` — provider clients used directly, no abstraction framework. (Note: `@google/generative-ai` was deprecated 2025-11-30; use `@google/genai` instead.)
+- **Node version**: `>=22.12` — Node 20 reached EOL on 2026-04-30
+- **pdfjs-dist v5 in Node**: import from legacy build path (`pdfjs-dist/legacy/build/pdf.mjs`) with a custom `CanvasFactory` backed by `@napi-rs/canvas`
 - **Concurrency**: `p-limit` — bounded LLM concurrency
 - **Distribution**: npm registry — public package, semver releases
 - **License**: must be OSS-compatible (decision deferred to Phase 1)

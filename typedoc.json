@@ -1,0 +1,18 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["src/index.ts"],
+  "entryPointStrategy": "resolve",
+  "out": "docs",
+  "name": "express-rest-decorators",
+  "readme": "README.md",
+  "tsconfig": "./tsconfig.json",
+  "skipErrorChecking": false,
+  "gitRevision": "main",
+  "excludePrivate": true,
+  "excludeProtected": false,
+  "includeVersion": true,
+  "navigationLinks": {
+    "GitHub": "https://github.com/nirajk77777/express-rest-decorators",
+    "npm": "https://www.npmjs.com/package/express-rest-decorators"
+  }
+}
