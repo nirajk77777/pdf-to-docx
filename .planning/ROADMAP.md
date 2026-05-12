@@ -85,9 +85,10 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
   3. When a page fails validation, exactly one re-render-at-higher-DPI retry fires (e.g., 200 → 300 DPI); no further retry loops; an optional `costBudgetUSD` aborts the run cleanly when exceeded.
   4. A `--pages 1-10,15,20-22` subset converts only those pages; the 5% double-pipeline diff sample runs both pipelines on a small random fraction of deterministic-eligible pages and records structural disagreement for ongoing triage calibration.
   5. `ConvertOptions` is Zod-validated with deep-merged precedence (defaults < config file < programmatic options < CLI flags) and the public type exports (`Block`, `TextRun`, `PageContent`, `DocumentAST`, `ConvertOptions`, `RunReport`, `TriageDecision`) are stable from `src/index.ts`. The LLM chat-model parameter is typed as LangChain's `BaseChatModel`.
-**Plans**: 2 plans
-- [x] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
-- [x] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
+**Plans**: 3 plans
+- [x] 05-01-PLAN.md (Wave 1) -- src/convert/: p-limit dep + page-range parser (InvalidPageRangeError, strict semantics) + ConvertOptionsSchema + CONVERT_DEFAULTS + parseConvertOptions deep-merge + RunContext/Logger interfaces -- ORCH-04, ORCH-06, API-03
+- [x] 05-02-PLAN.md (Wave 1) -- Upstream refactors: widen convertPage (model: BaseChatModel + optional { signal } -> RunnableConfig); add computeDocStatsFromFontSizes sibling in doc-stats.ts (computeDocStats becomes thin wrapper) -- ORCH-02, API-02
+- [ ] 05-03-PLAN.md (Wave 2) -- src/convert.ts: convert() orchestrator (two-pass streaming stats, p-limit per-call, processLlmPage helper with one DPI-bump retry, AbortSignal wiring, sparse-array-fill page ordering, RunReport) + src/index.ts barrel updates + delete src/pipeline/run-deterministic.ts + integration tests (noLLM end-to-end + mocked-LLM mixed-page + opt-in live) -- ORCH-01, ORCH-02, ORCH-03, ORCH-04, ORCH-06, API-01, API-02, API-03
 
 ### Phase 6: Remaining Providers + CLI
 **Goal**: All three LLM providers (Anthropic, OpenAI, Google) work day-one through the same interface, exercised in CI on every PR, and end users can drive a conversion from the shell.
