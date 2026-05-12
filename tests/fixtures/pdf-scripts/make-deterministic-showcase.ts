@@ -9,13 +9,37 @@
  * different pages MUST classify to the same heading level when
  * computeDocStats runs once per document.
  *
+ * Design constraints distilled from the deterministic backbone (Phase 3
+ * plans 01 + 02):
+ *
+ *   * `headingSizeRarity = 0.15` — a font size only enters `headingSizes`
+ *     if its frequency is < 15% of all text items. We have **two** H2
+ *     headings at 16pt across the doc, so we need ≥14 total items at the
+ *     body size (12pt) so 2/(2+N) < 0.15 ⇒ N > ~11. We comfortably exceed
+ *     this with multiple body paragraphs on both pages.
+ *
+ *   * `alignmentTolerancePctOfPageWidth = 0.02` — for a Letter (612pt)
+ *     page, the alignment tolerance is ~12pt. To be detected as
+ *     center-aligned, leftMargin ≈ rightMargin and both > 12pt. To be
+ *     detected as right-aligned, the right margin must be ≤ 12pt (the
+ *     text rectangle ends within 12pt of the right edge). We size and
+ *     position the C/R lines accordingly using font.widthOfTextAtSize.
+ *
+ *   * Triage's `estimateColumns` flags 2 columns via a largest-gap
+ *     histogram on x-centers. To stay single-column we keep all body
+ *     text starting at x = 72 (left margin), wide enough that the
+ *     occasional center/right line's x-center stays within 10% of
+ *     pageWidth (≈61pt) of the body item cluster. The center and right
+ *     samples are long enough to span the page, so their start-x is
+ *     near the middle, keeping x-centers clustered.
+ *
  * Content (per Phase 3 CONTEXT.md "Test fixtures" + 03-03 plan Task 1):
- *   - ≥2 distinct heading sizes (H1 = 24pt, H2 = 16pt)
+ *   - ≥2 distinct heading sizes (H1 = 24pt, H2 = 16pt repeated for SC#2)
  *   - Body paragraphs with bold/italic runs on the same baseline
  *   - Unordered list (• bullets) and ordered list (1. 2.)
- *   - Left/Center/Right alignment exemplars
+ *   - Left / Center / Right alignment exemplars
  *   - One https hyperlink wired via a Link annotation
- *   - Page 2 carries a second section heading at the SAME 16pt size (SC#2)
+ *   - Page 2 carries a second section heading at SECTION_HEADING_SIZE
  *
  * Output is committed to git (small, deterministic). Origin = synthetic
  * (this script); see tests/fixtures/pdf/MANIFEST.md for license info.
@@ -30,6 +54,11 @@ import { PDFDocument, PDFName, PDFString, StandardFonts } from "pdf-lib";
 // computeDocStats must assign both the same H-level regardless of which page
 // the heading appears on. Audited by 03-03 acceptance grep.
 const SECTION_HEADING_SIZE = 16;
+
+const PAGE_WIDTH = 612; // US Letter
+const PAGE_HEIGHT = 792;
+const LEFT_MARGIN = 72;
+const RIGHT_EDGE_TARGET = PAGE_WIDTH - 8; // ≤ 12pt alignment tolerance from edge
 
 async function main(): Promise<void> {
   const doc = await PDFDocument.create();
@@ -50,80 +79,104 @@ async function main(): Promise<void> {
   const fontOblique = await doc.embedFont(StandardFonts.HelveticaOblique);
 
   // -------- Page 1 --------
-  const page1 = doc.addPage([612, 792]); // US Letter
+  const page1 = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
 
   // H1: 24pt title.
   page1.drawText("Deterministic Showcase", {
-    x: 72,
+    x: LEFT_MARGIN,
     y: 740,
     size: 24,
     font: fontBold,
   });
 
   // H2: 16pt section heading. SECTION_HEADING_SIZE anchor.
-  page1.drawText("Section 1: Overview", {
-    x: 72,
+  page1.drawText("Section 1: Overview of the Deterministic Pipeline", {
+    x: LEFT_MARGIN,
     y: 700,
     size: SECTION_HEADING_SIZE,
     font: fontBold,
   });
 
+  // Body paragraph #1 — left aligned, several lines so 12pt dominates frequency.
+  // The lines are deliberately varied in width so the x-center histogram
+  // (used by triage's column estimator) is dense across the middle of the
+  // page, preventing the largest-gap rule from interpreting the page as
+  // multi-column.
+  const bodyLines1 = [
+    "Pipeline overview:",
+    "Here is a short summary of what follows.",
+    "The deterministic pipeline parses this page, classifies the headings,",
+    "joins adjacent text runs into coherent paragraphs, recognizes bullets",
+    "and numbered list markers, infers alignment from page-relative margins,",
+    "and threads hyperlinks from PDF Link annotations onto the matching runs.",
+  ];
+  let y = 670;
+  for (const line of bodyLines1) {
+    page1.drawText(line, { x: LEFT_MARGIN, y, size: 12, font });
+    y -= 16;
+  }
+
   // Body line with adjacent bold + italic runs on the same baseline. The two
-  // pdf-lib drawText calls produce two text items at y=670; the deterministic
-  // joinLine merges them as adjacent runs in a single paragraph block.
-  const bodyY = 670;
-  page1.drawText("Hello", { x: 72, y: bodyY, size: 12, font: fontBold });
-  // Helvetica-Bold "Hello" width at 12pt; offset the italic run after it
-  // with a single space worth of horizontal slack so joinLine sees them as
-  // adjacent runs (gap < 0.3 × avgCharWidth would merge to a single style; a
-  // small space-sized gap forces a space and two style-distinct runs).
+  // pdf-lib drawText calls produce two text items at the same y; the
+  // deterministic joinLine merges them as adjacent runs in a paragraph.
+  const styledY = y - 4;
+  page1.drawText("Hello", { x: LEFT_MARGIN, y: styledY, size: 12, font: fontBold });
   const helloWidth = fontBold.widthOfTextAtSize("Hello ", 12);
   page1.drawText("world.", {
-    x: 72 + helloWidth,
-    y: bodyY,
+    x: LEFT_MARGIN + helloWidth,
+    y: styledY,
     size: 12,
     font: fontOblique,
   });
+  y = styledY - 22;
 
-  // Unordered list (explicit U+2022 bullets so the deterministic marker
-  // detector classifies as `bullet`).
-  page1.drawText("• item one", { x: 72, y: 640, size: 12, font });
-  page1.drawText("• item two", { x: 72, y: 622, size: 12, font });
+  // Unordered list (explicit U+2022 bullets so the marker detector classifies
+  // as `bullet`). Two items.
+  page1.drawText("• item one", { x: LEFT_MARGIN, y, size: 12, font });
+  y -= 16;
+  page1.drawText("• item two", { x: LEFT_MARGIN, y, size: 12, font });
+  y -= 22;
 
-  // Ordered list ("1.", "2." → decimal marker).
-  page1.drawText("1. first", { x: 72, y: 590, size: 12, font });
-  page1.drawText("2. second", { x: 72, y: 572, size: 12, font });
+  // Ordered list (1./2. → decimal). Two items.
+  page1.drawText("1. first", { x: LEFT_MARGIN, y, size: 12, font });
+  y -= 16;
+  page1.drawText("2. second", { x: LEFT_MARGIN, y, size: 12, font });
+  y -= 28;
 
-  // Centered line. Compute x so the text is centered across the 612-wide page.
-  const centerText = "Centered Notice";
+  // Centered line — must be long enough that left & right margins are both
+  // greater than the alignment tolerance (~12pt) AND approximately equal.
+  const centerText =
+    "This centered notice spans enough of the page to be unambiguously centered.";
   const centerWidth = font.widthOfTextAtSize(centerText, 12);
-  page1.drawText(centerText, {
-    x: (612 - centerWidth) / 2,
-    y: 540,
-    size: 12,
-    font,
-  });
+  const centerX = (PAGE_WIDTH - centerWidth) / 2;
+  page1.drawText(centerText, { x: centerX, y, size: 12, font });
+  y -= 28;
 
-  // Right-aligned line. Right margin = 72; place so the text ends at x=540.
-  const rightText = "Right Note";
+  // Right-aligned line — end must be within tol (≈12pt) of the right edge,
+  // and start must NOT be within tol of the left edge. We deliberately make
+  // this line long so its starting x lands well into the body's x-center
+  // cluster; otherwise the x-center histogram would treat a short right-
+  // aligned line as a second column and route the page to LLM.
+  // Sized so its width (~470pt at 12pt Helvetica) places its x-center
+  // around 370pt — bridging the gap between the centered line (~306) and
+  // the right page edge so the column-gap heuristic does not fire.
+  const rightText =
+    "This right-aligned paragraph extends across roughly the width needed to keep the page single-column.";
   const rightWidth = font.widthOfTextAtSize(rightText, 12);
-  page1.drawText(rightText, {
-    x: 612 - 72 - rightWidth,
-    y: 510,
-    size: 12,
-    font,
-  });
+  const rightX = RIGHT_EDGE_TARGET - rightWidth;
+  page1.drawText(rightText, { x: rightX, y, size: 12, font });
+  y -= 28;
 
   // Hyperlink line. "visit example" — annotate the "example" substring with
   // a Link annotation pointing to https://example.com.
-  const linkBaseY = 478;
+  const linkBaseY = y;
   const visit = "visit ";
   const example = "example";
   const visitWidth = font.widthOfTextAtSize(visit, 12);
   const exampleWidth = font.widthOfTextAtSize(example, 12);
-  page1.drawText(visit, { x: 72, y: linkBaseY, size: 12, font });
+  page1.drawText(visit, { x: LEFT_MARGIN, y: linkBaseY, size: 12, font });
   page1.drawText(example, {
-    x: 72 + visitWidth,
+    x: LEFT_MARGIN + visitWidth,
     y: linkBaseY,
     size: 12,
     font,
@@ -131,11 +184,11 @@ async function main(): Promise<void> {
 
   // Attach a Link annotation rectangle over the "example" substring pointing
   // at https://example.com via the standard /Annot /Link dict with a URI
-  // action. pdf-lib's low-level context.obj() is the supported way to author
-  // raw annotation dictionaries.
+  // action. PDFString.of() ensures the URI is serialized as a PDF string
+  // literal `(...)`, not a PDF name token `/...`.
   const ctx = doc.context;
-  const linkX0 = 72 + visitWidth;
-  const linkY0 = linkBaseY - 2; // small vertical padding around the glyph baseline
+  const linkX0 = LEFT_MARGIN + visitWidth;
+  const linkY0 = linkBaseY - 2;
   const linkX1 = linkX0 + exampleWidth;
   const linkY1 = linkBaseY + 12;
   const linkAnnotDict = ctx.obj({
@@ -146,11 +199,6 @@ async function main(): Promise<void> {
     A: ctx.obj({
       Type: "Action",
       S: "URI",
-      // PDFString.of() ensures the URI is serialized as a literal PDF string
-      // `(https://example.com)` rather than a PDF name `/https://example.com`.
-      // The latter is how raw string fields in ctx.obj() are written, and pdfjs
-      // surfaces it as unsafeUrl="/https://example.com" — the URL parser then
-      // rejects it as malformed and the annotation is silently dropped.
       URI: PDFString.of("https://example.com"),
     }),
   });
@@ -158,22 +206,31 @@ async function main(): Promise<void> {
   page1.node.set(PDFName.of("Annots"), ctx.obj([linkAnnotRef]));
 
   // -------- Page 2 (SC#2 cross-page heading-consistency probe) --------
-  const page2 = doc.addPage([612, 792]);
+  const page2 = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
 
-  // Identical SECTION_HEADING_SIZE → computeDocStats must classify this
-  // and "Section 1: Overview" on page 1 to the SAME heading level.
+  // Identical SECTION_HEADING_SIZE → computeDocStats must classify this and
+  // "Section 1: Overview" on page 1 to the SAME heading level (H2).
   page2.drawText("Section 2: Continuation", {
-    x: 72,
+    x: LEFT_MARGIN,
     y: 740,
     size: SECTION_HEADING_SIZE,
     font: fontBold,
   });
-  page2.drawText("Body text on page two.", {
-    x: 72,
-    y: 710,
-    size: 12,
-    font,
-  });
+
+  // Body paragraph for page 2 — also boosts 12pt frequency so 16pt's
+  // rarity stays below the 15% headingSizeRarity threshold.
+  const bodyLines2 = [
+    "Page two continues the document with additional body text in the same",
+    "twelve-point font as the prior page so the doc-wide median remains",
+    "twelve points and the two sixteen-point section headings are rare",
+    "enough to qualify as a heading-level bucket (H2). This proves that",
+    "the heading-level mapping is consistent across pages (SC#2).",
+  ];
+  let y2 = 710;
+  for (const line of bodyLines2) {
+    page2.drawText(line, { x: LEFT_MARGIN, y: y2, size: 12, font });
+    y2 -= 16;
+  }
 
   const bytes = await doc.save({ useObjectStreams: false });
   const outPath = path.resolve(import.meta.dirname, "../pdf/deterministic-showcase.pdf");
