@@ -1,10 +1,5 @@
-import {
-  generateDocx,
-  openPdf,
-  PdfEncryptedError,
-  PdfOpenError,
-} from "pdf-to-docx";
 import fs from "node:fs";
+import { generateDocx, openPdf, PdfEncryptedError, PdfOpenError } from "pdf-to-docx";
 import ast from "./tiny-ast.mjs";
 
 for (const [name, val] of Object.entries({
@@ -29,4 +24,4 @@ if (Buffer.from(buf.subarray(0, 4)).toString("hex") !== "504b0304") {
   process.exit(1);
 }
 fs.writeFileSync("out.docx", buf);
-console.log("ESM smoke ok: bytes=" + buf.length);
+console.log(`ESM smoke ok: bytes=${buf.length}`);

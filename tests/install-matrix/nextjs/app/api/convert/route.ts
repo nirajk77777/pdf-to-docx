@@ -1,5 +1,5 @@
-import { generateDocx } from "pdf-to-docx";
 import type { DocumentAST } from "pdf-to-docx";
+import { generateDocx } from "pdf-to-docx";
 
 export const runtime = "nodejs";
 
@@ -21,10 +21,9 @@ export async function POST(): Promise<Response> {
     metadata: { title: "Next smoke" },
   };
   const buf = await generateDocx(ast);
-  return new Response(buf, {
+  return new Response(new Uint8Array(buf), {
     headers: {
-      "Content-Type":
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "Content-Disposition": "attachment; filename=out.docx",
     },
   });

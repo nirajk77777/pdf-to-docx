@@ -15,7 +15,7 @@ const ast = require("./tiny-ast.cjs");
     process.exit(1);
   }
   fs.writeFileSync("out.docx", buf);
-  console.log("CJS smoke ok: bytes=" + buf.length);
+  console.log(`CJS smoke ok: bytes=${buf.length}`);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

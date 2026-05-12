@@ -17,7 +17,7 @@
 import { strict as assert } from "node:assert";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { openPdf } from "../../src/extract/index.ts";
+import { openPdf } from "../../src/extract/index.js";
 
 const FIXTURE =
   process.env.MEM_FIXTURE ??

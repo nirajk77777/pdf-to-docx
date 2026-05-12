@@ -1,0 +1,108 @@
+# Install-matrix: proves the published tarball works for real CJS / ESM / Next.js consumers.
+# BLOCKING on PR (unlike mem-stress). Phase 2 — DIST-04.
+# All third-party actions pinned by 40-char commit SHA (Pattern S7 / T-02-14 mitigation).
+
+name: Install Matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-tarball:
+    name: Build and pack tarball
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Pack
+        run: |
+          rm -f pdf-to-docx-*.tgz
+          pnpm pack
+          ls -la pdf-to-docx-*.tgz
+
+      - name: Upload tarball artifact
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: pdf-to-docx-tarball
+          path: pdf-to-docx-*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  install-matrix:
+    name: Install matrix (${{ matrix.fixture }})
+    needs: build-tarball
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [cjs, esm, nextjs]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node 22
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+
+      - name: Download tarball
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: pdf-to-docx-tarball
+          path: .
+
+      - name: Resolve tarball path
+        id: tarball
+        run: |
+          TARBALL=$(ls pdf-to-docx-*.tgz | head -n1)
+          echo "path=$GITHUB_WORKSPACE/$TARBALL" >> "$GITHUB_OUTPUT"
+
+      - name: Install tarball into ${{ matrix.fixture }} fixture
+        working-directory: tests/install-matrix/${{ matrix.fixture }}
+        run: npm install --no-audit --no-fund "${{ steps.tarball.outputs.path }}"
+
+      - name: Run fixture smoke (${{ matrix.fixture }})
+        working-directory: tests/install-matrix/${{ matrix.fixture }}
+        run: |
+          case "${{ matrix.fixture }}" in
+            cjs)
+              node smoke.cjs
+              ;;
+            esm)
+              # WARNING-7 mitigation: consumer-side .d.ts resolution proof under bundler moduleResolution.
+              npx --yes tsc --noEmit -p tsconfig.json
+              node smoke.mjs
+              ;;
+            nextjs)
+              bash smoke.sh
+              ;;
+          esac

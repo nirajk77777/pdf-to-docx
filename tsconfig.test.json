@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "include": ["src/**/*", "tests/**/*.ts"],
+  "exclude": ["dist", "node_modules", "tests/install-matrix/**"],
   "compilerOptions": {
     "noEmit": true,
     "rootDir": "."
