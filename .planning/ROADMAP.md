@@ -10,7 +10,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 
 - [x] **Phase 1: Foundations (AST, Options, Context, CI)** — Freeze the shared semantic AST and the cross-cutting `RunContext`/`Telemetry`/`RunReport` shapes before anything depends on them; stand up CI matrix and Node `>=22.12` enforcement. ✓ 2026-05-12
 - [x] **Phase 2: Extract + Generate (parallel)** — Implement the only pdfjs-dist consumer (`extract/`) and, in parallel, the AST-only DOCX generator (`generate/`) with a single shared numbering bank; dual ESM+CJS publish scaffold. ✓ 2026-05-12
-- [ ] **Phase 3: Deterministic Backbone + Triage** — Produce the first end-to-end PDF → DOCX conversion with no LLM: doc-wide font stats, line/block grouping, classification, run merging, alignment, hyperlinks, plus pure per-page triage signals.
+- [x] **Phase 3: Deterministic Backbone + Triage** — Produce the first end-to-end PDF → DOCX conversion with no LLM: doc-wide font stats, line/block grouping, classification, run merging, alignment, hyperlinks, plus pure per-page triage signals. ✓ 2026-05-12
 - [ ] **Phase 4: LLM Branch (Anthropic) + Validate (parallel)** — Bring the vision-LLM page path online with Anthropic as the first provider (LCD JSON Schema, forced tool-use, structured output → AST), plus the multi-check hallucination validator with PUA/empty-text skip rules.
 - [ ] **Phase 5: Orchestration** — Wire extract → triage → branch → validate → generate into the single internal pipeline; bounded LLM concurrency, one-shot re-render-on-validation-failure retry, optional cost guard, 5% double-pipeline diff sample, public `convert()` entry.
 - [ ] **Phase 6: Remaining Providers + CLI** — Add `OpenAIProvider` and `GoogleProvider` (`@google/genai` v2) behind the same `LlmProvider` interface; ship the CLI; three-provider CI smoke on every PR.
@@ -57,7 +57,10 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
   2. `computeDocStats(pages)` derives document-wide median font size and a sorted `headingSizes` bucket once per document, and heading levels assigned to blocks are consistent across pages (a "Section X" heading on page 2 is the same H-level as "Section Y" on page 50).
   3. `triagePage(rawPage)` is pure and returns `{ strategy, reasons[], signals }` for every page; multi-column, table-drawing, image-bearing, rotated-text, and PUA-garbage pages route to `"llm"` with a human-readable reason recorded; `alwaysLLM: true` and `noLLM: true` overrides take effect deterministically.
   4. Per-page deterministic confidence starts at 0.95 and is reduced by unhandled signals; the value is observable in the (pre-orchestration) `PageContent` it emits.
-**Plans**: TBD
+**Plans**: 3 plans
+- [x] 03-01-PLAN.md (Wave 1) -- AST listStyle + RawPage extension (pageWidth/pageHeight/linkAnnotations/line DrawingOp) + src/deterministic/* (computeDocStats, cluster-lines, join-line, group-blocks, classify-block, detect-alignment, thread-hyperlinks, confidence, buildPage) + generator listStyle routing -- DET-01..09
+- [x] 03-02-PLAN.md (Wave 2) -- src/triage/* (signals: columns, pua, table-drawings, rotation, aggregator; pure triagePage with override-first precedence + configurable thresholds) -- TRI-01..05
+- [x] 03-03-PLAN.md (Wave 3) -- src/pipeline/run-deterministic.ts + SC#1 integration test + synthetic deterministic-showcase.pdf fixture (internal-only; not exported from src/index.ts) -- DET-01..09, TRI-01
 
 ### Phase 4: LLM Branch (Anthropic) + Validate (parallel)
 **Goal**: A single rasterized page can be sent to a vision LLM, returned as structured tool-use output, mapped to `PageContent`, and independently checked for hallucinations before being trusted.
