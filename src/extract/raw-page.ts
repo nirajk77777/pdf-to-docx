@@ -238,10 +238,17 @@ export async function extractRawPage(page: PDFPageProxy, pageNumber: number): Pr
     }
     if (constructPathOp != null && fns[i] === constructPathOp) {
       // constructPath args (pdfjs v5): [opsArray, coordsArray, minMaxArray?]
+      // NB: pdfjs returns the minMax slot as a `Float32Array`, not a plain
+      // JS Array. `Array.isArray(new Float32Array(4))` is false, so we use a
+      // length-and-indexable test that accepts both shapes.
       const a = args[i];
       if (!Array.isArray(a) || a.length < 2) continue;
-      const minMax = Array.isArray(a[2]) ? (a[2] as unknown[]) : undefined;
-      if (minMax && minMax.length >= 4) {
+      const mm = a[2] as { length?: unknown; [k: number]: unknown } | undefined;
+      const minMax: { [k: number]: unknown; length: number } | undefined =
+        mm !== undefined && mm !== null && typeof mm.length === "number" && mm.length >= 4
+          ? (mm as { [k: number]: unknown; length: number })
+          : undefined;
+      if (minMax) {
         const x0 = num(minMax[0]);
         const y0 = num(minMax[1]);
         const x1 = num(minMax[2]);

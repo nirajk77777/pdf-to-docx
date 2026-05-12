@@ -145,8 +145,7 @@ async function main(): Promise<void> {
 
   // Centered line — must be long enough that left & right margins are both
   // greater than the alignment tolerance (~12pt) AND approximately equal.
-  const centerText =
-    "This centered notice spans enough of the page to be unambiguously centered.";
+  const centerText = "This centered notice spans enough of the page to be unambiguously centered.";
   const centerWidth = font.widthOfTextAtSize(centerText, 12);
   const centerX = (PAGE_WIDTH - centerWidth) / 2;
   page1.drawText(centerText, { x: centerX, y, size: 12, font });
