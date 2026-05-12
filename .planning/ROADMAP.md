@@ -67,11 +67,13 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 **Depends on**: Phase 3
 **Requirements**: LLM-01, LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11, VAL-01, VAL-02, VAL-03, VAL-05
 **Success Criteria** (what must be TRUE):
-  1. The `LlmProvider` interface is single-method (`call(LlmCallInput) → LlmCallResult`) with normalized error codes (`rate_limit`/`auth`/`timeout`/`invalid_tool_input`); prompts and tool schema are owned by `src/llm/` and injected, never embedded in the provider.
-  2. The `AnthropicProvider` converts a single page PNG into a Zod-valid `Block[]` via forced tool-use using an LCD JSON Schema (no `oneOf`/`anyOf`/recursive `$ref` — same schema will work for OpenAI and Google later); rate-limit 429s trigger exponential backoff with a per-page retry cap.
+  1. LangChain.js `BaseChatModel` is the chat-model contract callers see; there is no project-owned `LlmProvider` interface. `src/llm/` owns the system prompt and the LCD JSON Schema as single-source-of-truth constants and binds them via `.bindTools()`; the provider factory is a thin function around `new ChatAnthropic(...)` and never embeds prompts or schema. Errors propagate as LangChain's typed errors (no project-owned error-code normalization in this phase).
+  2. The `AnthropicProvider` factory returns a `ChatAnthropic` bound to a hand-written LCD JSON Schema (no `oneOf`/`anyOf`/recursive `$ref` — the same schema is reused for `ChatOpenAI` and `ChatGoogleGenerativeAI` in Phase 6); a single page PNG → Zod-valid `Block[]` via `model.bindTools([tool]).invoke([HumanMessage(image+text)])`. Rate-limit 429s are handled by LangChain's built-in `maxRetries` with exponential backoff (configured at construction time).
   3. The system prompt enforces the three rules verbatim — exact text (no paraphrasing or typo correction), natural reading order (finish a column before moving on), skip page artifacts (page numbers, running headers/footers, watermarks) — and is captured as a single source-of-truth constant.
   4. `validatePage(rawText, pageContent)` runs token recall, ordered LCS ratio, numeric-token multiset equality, and length ratio against configurable thresholds; pages with empty raw text or PUA-character ratio > 2% are skipped with "no validation baseline" noted; validation failures **flag** the page (do not fail the conversion).
-**Plans**: TBD
+**Plans**: 2 plans
+- [ ] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
+- [ ] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
 
 ### Phase 5: Orchestration
 **Goal**: The library entry `convert(input, output, options)` runs the full hybrid pipeline end-to-end with bounded concurrency, a single retry feedback loop, and an assembled run report.
@@ -82,20 +84,24 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
   2. Bounded LLM concurrency wraps the **entire** per-page LLM attempt (call + rate-limit retries + validation re-render retry), not just the API call — so a 100-page document with 30 LLM-bound pages never exceeds the configured in-flight limit (default 4).
   3. When a page fails validation, exactly one re-render-at-higher-DPI retry fires (e.g., 200 → 300 DPI); no further retry loops; an optional `costBudgetUSD` aborts the run cleanly when exceeded.
   4. A `--pages 1-10,15,20-22` subset converts only those pages; the 5% double-pipeline diff sample runs both pipelines on a small random fraction of deterministic-eligible pages and records structural disagreement for ongoing triage calibration.
-  5. `ConvertOptions` is Zod-validated with deep-merged precedence (defaults < config file < programmatic options < CLI flags) and the public type exports (`Block`, `TextRun`, `PageContent`, `DocumentAST`, `ConvertOptions`, `LlmProvider`, `RunReport`, `TriageDecision`) are stable from `src/index.ts`.
-**Plans**: TBD
+  5. `ConvertOptions` is Zod-validated with deep-merged precedence (defaults < config file < programmatic options < CLI flags) and the public type exports (`Block`, `TextRun`, `PageContent`, `DocumentAST`, `ConvertOptions`, `RunReport`, `TriageDecision`) are stable from `src/index.ts`. The LLM chat-model parameter is typed as LangChain's `BaseChatModel`.
+**Plans**: 2 plans
+- [ ] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
+- [ ] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
 
 ### Phase 6: Remaining Providers + CLI
 **Goal**: All three LLM providers (Anthropic, OpenAI, Google) work day-one through the same interface, exercised in CI on every PR, and end users can drive a conversion from the shell.
 **Depends on**: Phase 5
 **Requirements**: LLM-06, LLM-07, LLM-08, LLM-09, API-04, API-05, QUAL-07
 **Success Criteria** (what must be TRUE):
-  1. The same test PDF produces semantically equivalent DOCX output under `--provider anthropic`, `--provider openai`, and `--provider google` (`@google/genai` v2 — not the deprecated `@google/generative-ai`); switching providers is a single CLI flag with no other code changes.
+  1. The same test PDF produces semantically equivalent DOCX output under `--provider anthropic`, `--provider openai`, and `--provider google` — each backed by the corresponding LangChain.js chat model (`ChatAnthropic`, `ChatOpenAI`, `ChatGoogleGenerativeAI`; the Google path uses `@langchain/google-genai` over `@google/genai` v2, not the deprecated `@google/generative-ai`); switching providers is a single CLI flag with no other code changes.
   2. API keys resolve via env vars (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`) with programmatic override via options; missing keys produce a friendly error pointing the user at the right env var, not a stack trace.
   3. The `pdf-to-docx input.pdf output.docx` binary accepts `--provider`, `--model`, `--dpi`, `--concurrency`, `--always-llm`, `--no-llm`, `--no-validate`, `--pages`, `--verbose`, prints a human-readable per-page run report on completion, and emits structured JSON with `--json`.
   4. CI runs a three-provider smoke fixture (Haiku-class, GPT-mini-class, Gemini Flash) on every PR — provider drift is caught before merge.
 **UI hint**: no
-**Plans**: TBD
+**Plans**: 2 plans
+- [ ] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
+- [ ] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
 
 ### Phase 7: Corpus, Quality Numbers, npm Publish
 **Goal**: The project ships publicly with measured quality numbers users can verify, under a permissive license, on the npm registry.
@@ -106,7 +112,9 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
   2. The corpus covers clean single-column text, multi-column academic, scanned/image-only, table-heavy, mixed-content, RTL/non-Latin, and equation-heavy samples — and `pnpm corpus:run` produces measurable numbers (validation pass rate, median token recall, numeric fidelity, reading-order accuracy) that are published in the README.
   3. The 5-iteration memory stress test on a 200-page PDF passes (RSS within 20% across runs) and is gated as a release-blocker in CI.
   4. The package is published to npm under a public name with `changesets`-driven semver; the public GitHub repo carries an MIT `LICENSE`, a README with quickstart + hybrid-routing explainer + corpus quality numbers + per-provider setup, and a `CONTRIBUTING.md` with a synthetic-reproduction-only policy for user-submitted bug PDFs.
-**Plans**: TBD
+**Plans**: 2 plans
+- [ ] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
+- [ ] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
 
 ## Progress
 
