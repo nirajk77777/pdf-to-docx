@@ -1,7 +1,8 @@
 /**
  * RawPage extraction — per-page structured layout produced by pdfjs:
  *   - text items (position, dimensions, font, style flags)
- *   - drawing operators (best-effort minimal rect/line subset for triage)
+ *   - drawing operators (best-effort minimal rect subset for triage; line
+ *     detection deferred to Phase 3 — see WR-04 in 02-REVIEW.md)
  *   - hasImages flag (presence of any image-paint operator)
  *
  * Consumed by Phase 3's deterministic backbone. The shape is intentionally
@@ -24,7 +25,9 @@ export interface RawTextItem {
 }
 
 export interface DrawingOp {
-  kind: "rect" | "line";
+  // v1 only emits "rect". "line" (OPS.moveTo + OPS.lineTo pairs) is a Phase 3
+  // followup; the union will be widened then. See WR-04 in 02-REVIEW.md.
+  kind: "rect";
   x0: number;
   y0: number;
   x1: number;
