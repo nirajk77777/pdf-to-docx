@@ -52,11 +52,7 @@ describe("joinLine", () => {
   });
 
   it("splits runs when style changes", () => {
-    const items = [
-      mk(0, "plain ", 30),
-      mk(31, "bold", 20, { bold: true }),
-      mk(52, " more", 20),
-    ];
+    const items = [mk(0, "plain ", 30), mk(31, "bold", 20, { bold: true }), mk(52, " more", 20)];
     const runs = joinLine(line(items));
     expect(runs.length).toBe(3);
     expect(runs[1]?.bold).toBe(true);

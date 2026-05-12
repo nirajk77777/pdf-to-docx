@@ -54,7 +54,11 @@ function computeDominant(items: ReadonlyArray<RawTextItem>): Dominant {
       });
     }
   }
-  let best = { count: -1, width: -1, sample: { fontSize: 0, bold: false, italic: false, fontName: "" } };
+  let best = {
+    count: -1,
+    width: -1,
+    sample: { fontSize: 0, bold: false, italic: false, fontName: "" },
+  };
   for (const b of buckets.values()) {
     if (b.count > best.count || (b.count === best.count && b.width > best.width)) {
       best = b;

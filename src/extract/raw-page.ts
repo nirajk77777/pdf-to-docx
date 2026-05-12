@@ -118,7 +118,11 @@ function extractLinkAnnotations(
     const rect = ann.rect;
     if (!Array.isArray(rect) || rect.length < 4) continue;
     const candidate =
-      typeof ann.url === "string" ? ann.url : typeof ann.unsafeUrl === "string" ? ann.unsafeUrl : "";
+      typeof ann.url === "string"
+        ? ann.url
+        : typeof ann.unsafeUrl === "string"
+          ? ann.unsafeUrl
+          : "";
     if (!isAllowedUrl(candidate)) continue;
     // Normalize rect so x0/y0 are the min corner and x1/y1 are the max corner.
     const ax = num(rect[0]);

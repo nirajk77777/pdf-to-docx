@@ -7,8 +7,8 @@
 // Otherwise → ParagraphBlock.
 
 import type { Block, ListItem, TextRun } from "../ast/index.js";
-import type { BlockGroup } from "./group-blocks.js";
 import type { DocStats } from "./doc-stats.js";
+import type { BlockGroup } from "./group-blocks.js";
 import { joinLineWithMeta } from "./join-line.js";
 import { detectMarker } from "./markers.js";
 import { DETERMINISTIC_DEFAULTS, type DeterministicOptions } from "./options.js";

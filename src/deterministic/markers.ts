@@ -27,45 +27,35 @@ export interface MarkerMatch {
  * Detect a leading list marker. Returns null when no marker matches.
  * Order: unordered → lowerRoman → upperRoman → lowerAlpha → upperAlpha → decimal.
  */
+interface MarkerSpec {
+  re: RegExp;
+  ordered: boolean;
+  listStyle: ListStyle;
+}
+
+// Detection order: unordered → lowerRoman → upperRoman → lowerAlpha → upperAlpha → decimal.
+// Roman before alpha so "i." resolves to roman, not alpha.
+// upperAlpha collapses to listStyle "decimal" per CONTEXT.md.
+const MARKER_SPECS: ReadonlyArray<MarkerSpec> = [
+  { re: UNORDERED_RE, ordered: false, listStyle: "bullet" },
+  { re: ORDERED_LOWER_ROMAN_RE, ordered: true, listStyle: "lowerRoman" },
+  { re: ORDERED_UPPER_ROMAN_RE, ordered: true, listStyle: "upperRoman" },
+  { re: ORDERED_LOWER_ALPHA_RE, ordered: true, listStyle: "lowerAlpha" },
+  { re: ORDERED_UPPER_ALPHA_RE, ordered: true, listStyle: "decimal" },
+  { re: ORDERED_DECIMAL_RE, ordered: true, listStyle: "decimal" },
+];
+
 export function detectMarker(text: string): MarkerMatch | null {
-  let m: RegExpExecArray | null;
-  if ((m = UNORDERED_RE.exec(text)))
-    return { matched: UNORDERED_RE, ordered: false, listStyle: "bullet", matchLength: m[0].length };
-  if ((m = ORDERED_LOWER_ROMAN_RE.exec(text)))
-    return {
-      matched: ORDERED_LOWER_ROMAN_RE,
-      ordered: true,
-      listStyle: "lowerRoman",
-      matchLength: m[0].length,
-    };
-  if ((m = ORDERED_UPPER_ROMAN_RE.exec(text)))
-    return {
-      matched: ORDERED_UPPER_ROMAN_RE,
-      ordered: true,
-      listStyle: "upperRoman",
-      matchLength: m[0].length,
-    };
-  if ((m = ORDERED_LOWER_ALPHA_RE.exec(text)))
-    return {
-      matched: ORDERED_LOWER_ALPHA_RE,
-      ordered: true,
-      listStyle: "lowerAlpha",
-      matchLength: m[0].length,
-    };
-  if ((m = ORDERED_UPPER_ALPHA_RE.exec(text)))
-    // Collapses to decimal per CONTEXT.md (no upper-alpha bank entry).
-    return {
-      matched: ORDERED_UPPER_ALPHA_RE,
-      ordered: true,
-      listStyle: "decimal",
-      matchLength: m[0].length,
-    };
-  if ((m = ORDERED_DECIMAL_RE.exec(text)))
-    return {
-      matched: ORDERED_DECIMAL_RE,
-      ordered: true,
-      listStyle: "decimal",
-      matchLength: m[0].length,
-    };
+  for (const spec of MARKER_SPECS) {
+    const m = spec.re.exec(text);
+    if (m !== null) {
+      return {
+        matched: spec.re,
+        ordered: spec.ordered,
+        listStyle: spec.listStyle,
+        matchLength: m[0].length,
+      };
+    }
+  }
   return null;
 }
