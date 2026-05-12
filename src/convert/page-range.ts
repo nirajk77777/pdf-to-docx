@@ -41,29 +41,17 @@ export function parsePageRange(spec: string, totalPages: number): number[] {
     const start = Number(m[1]);
     const end = m[2] !== undefined ? Number(m[2]) : start;
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < 1) {
-      throw new InvalidPageRangeError(
-        `pages must be positive integers: "${token}"`,
-        spec,
-      );
+      throw new InvalidPageRangeError(`pages must be positive integers: "${token}"`, spec);
     }
     if (start > end) {
-      throw new InvalidPageRangeError(
-        `descending range: "${token}" (use ${end}-${start})`,
-        spec,
-      );
+      throw new InvalidPageRangeError(`descending range: "${token}" (use ${end}-${start})`, spec);
     }
     if (end > totalPages) {
-      throw new InvalidPageRangeError(
-        `page ${end} out of range: totalPages=${totalPages}`,
-        spec,
-      );
+      throw new InvalidPageRangeError(`page ${end} out of range: totalPages=${totalPages}`, spec);
     }
     for (let n = start; n <= end; n++) {
       if (seen.has(n)) {
-        throw new InvalidPageRangeError(
-          `overlapping range / duplicate page ${n}`,
-          spec,
-        );
+        throw new InvalidPageRangeError(`overlapping range / duplicate page ${n}`, spec);
       }
       seen.add(n);
       out.push(n);
