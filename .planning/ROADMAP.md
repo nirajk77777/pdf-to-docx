@@ -100,9 +100,10 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
   3. The `pdf-to-docx input.pdf output.docx` binary accepts `--provider`, `--model`, `--dpi`, `--concurrency`, `--always-llm`, `--no-llm`, `--no-validate`, `--pages`, `--verbose`, prints a human-readable per-page run report on completion, and emits structured JSON with `--json`.
   4. CI runs a three-provider smoke fixture (Haiku-class, GPT-mini-class, Gemini Flash) on every PR — provider drift is caught before merge.
 **UI hint**: no
-**Plans**: 2 plans
-- [ ] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
-- [ ] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
+**Plans**: 3 plans
+- [ ] 06-01-PLAN.md (Wave 1) -- src/llm/provider-openai.ts + to-openai-strict transform + ConvertOptions widen + lazy resolver branch + mocked-LLM + opt-in live tests -- LLM-06, LLM-08, LLM-09
+- [ ] 06-02-PLAN.md (Wave 1) -- Cross-doc Gemini drop: ROADMAP.md / REQUIREMENTS.md / PROJECT.md / CLAUDE.md edits per CONTEXT.md scope lock -- LLM-08, LLM-09 (LLM-07 explicitly deferred post-v1)
+- [ ] 06-03-PLAN.md (Wave 2) -- src/cli.ts (commander v14) + src/cli/render-report.ts + tsdown bin entry + package.json bin field + .github/workflows/smoke.yml -- API-04, API-05, QUAL-07
 
 ### Phase 7: Corpus, Quality Numbers, npm Publish
 **Goal**: The project ships publicly with measured quality numbers users can verify, under a permissive license, on the npm registry.
