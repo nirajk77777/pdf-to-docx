@@ -1,11 +1,8 @@
-// Public library entrypoint for pdf-to-docx.
-// Phase 1 shipped the shared AST contract.
-// Phase 2 adds the extract (openPdf, PdfHandle, typed errors) and generate (generateDocx) surfaces.
-// Phase 5 adds the public convert() orchestrator + the stable types it exposes.
+// Public library entrypoint — pdf-to-docx v2 geometry-AST contract.
+// v1 code is archived under src/_v1-archive/ for reference, not re-exported.
 
-export * from "./ast/index.js";
+export * from "./geometry/index.js";
+
+// convert() stub kept for type compatibility (body throws — see ROADMAP Phase 13)
 export type { ConvertOptions, RunReport } from "./convert.js";
 export { convert } from "./convert.js";
-export * from "./extract/index.js";
-export * from "./generate/index.js";
-export type { TriageDecision } from "./triage/index.js";

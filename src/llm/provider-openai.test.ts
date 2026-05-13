@@ -89,10 +89,9 @@ describe("SUBMIT_PAGE_TOOL_OPENAI", () => {
     ).toBe(false);
   });
 
-  it("description equals SUBMIT_PAGE_TOOL description verbatim (prompt parity)", async () => {
-    const { SUBMIT_PAGE_TOOL } = await import("./provider-anthropic.js");
-    expect(SUBMIT_PAGE_TOOL_OPENAI.description).toBe(SUBMIT_PAGE_TOOL.description);
-  });
+  // Anthropic-parity test removed in 08-02: provider-anthropic.ts is archived
+  // (depends on v1 ast / map-to-page / system-prompt). Restore parity check
+  // in Phase 13 when the v2 Anthropic provider lands.
 
   it("has tool name 'submit_page'", () => {
     expect(SUBMIT_PAGE_TOOL_OPENAI.name).toBe("submit_page");
