@@ -24,7 +24,7 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 - [ ] Per-page triage router that classifies each page as deterministic-eligible or LLM-required using documented signals (text count, rotation, columns, table drawings, images)
 - [ ] Deterministic pipeline: line clustering, block grouping, heading detection from doc-level font stats, list detection, alignment detection, bold/italic run preservation
 - [ ] LLM pipeline: rasterize → vision call with structured tool-use output → map directly to AST; system prompt enforces verbatim text, reading order, artifact skipping
-- [ ] Pluggable LLM client interface with Anthropic, OpenAI, and Google providers all working day 1
+- [ ] Pluggable LLM client interface with Anthropic and OpenAI providers all working day 1; Google deferred post-v1
 - [ ] Bounded concurrency for LLM calls (configurable, default 4–8 in-flight)
 - [ ] Shared semantic AST (Block / TextRun / PageContent / DocumentAST) as the only contract between pipelines and generator
 - [ ] Hallucination validation: token recall + length ratio vs. raw pdfjs text; flag (don't fail) out-of-threshold pages
@@ -67,7 +67,7 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 - **PDF parsing**: `pdfjs-dist` — chosen for structured-layout access and rendering
 - **Canvas**: `@napi-rs/canvas` — no native build pain, works on serverless
 - **DOCX generation**: `docx` (dolanmiu) — no first-class equation support (informs OMML out-of-scope decision)
-- **LLM abstraction**: `@langchain/core` + provider packages (`@langchain/anthropic`, `@langchain/openai`, `@langchain/google-genai`) — `BaseChatModel` is the contract callers consume; we use `.bindTools()` for forced structured output. (LangChain wraps `@google/genai` under the hood; the deprecated `@google/generative-ai` is still forbidden.)
+- **LLM abstraction**: `@langchain/core` + provider packages (`@langchain/anthropic`, `@langchain/openai`) — `BaseChatModel` is the contract callers consume; we use `.bindTools()` for forced structured output. (The deprecated `@google/generative-ai` remains forbidden; Google/Gemini support is deferred post-v1.)
 - **Node version**: `>=22.12` — Node 20 reached EOL on 2026-04-30
 - **pdfjs-dist v5 in Node**: import from legacy build path (`pdfjs-dist/legacy/build/pdf.mjs`) with a custom `CanvasFactory` backed by `@napi-rs/canvas`
 - **Concurrency**: `p-limit` — bounded LLM concurrency
@@ -83,7 +83,7 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 | Shared semantic AST as the only pipeline contract | Lets pipelines plug into one generator; enables future pipelines (OCR, etc.) without refactor | — Pending |
 | LangChain.js as the chat-model abstraction (thick) | Standardizes the three providers (`ChatAnthropic` / `ChatOpenAI` / `ChatGoogleGenerativeAI`) behind one `BaseChatModel` interface with built-in tool-binding and retries; no agents/chains/RAG | — Pending |
 | LLM output forced through structured tool-use | More reliable than parsing free-form output; maps directly to AST | — Pending |
-| Multi-provider (Anthropic + OpenAI + Google) day 1 | OSS users have different provider preferences; LangChain `BaseChatModel` provides the pluggable interface | — Pending |
+| Multi-provider (Anthropic + OpenAI) day 1; Google deferred post-v1 | OSS users have different provider preferences; LangChain `BaseChatModel` provides the pluggable interface; v1 scope locked to two providers to reduce schema-LCD and CI surface | — Pending |
 | Ship as both CLI and library | CLI for end users, library for embedding into other Node tools | — Pending |
 | Equations as plain-text LaTeX, not OMML | Ships faster; OMML XML injection deferred until demand | — Pending |
 | Tables handled exclusively by LLM in v1 | Avoids building a complex deterministic table extractor before knowing if it's worth it | — Pending |

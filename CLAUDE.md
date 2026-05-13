@@ -13,7 +13,7 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 - **PDF parsing**: `pdfjs-dist` — chosen for structured-layout access and rendering
 - **Canvas**: `@napi-rs/canvas` — no native build pain, works on serverless
 - **DOCX generation**: `docx` (dolanmiu) — no first-class equation support (informs OMML out-of-scope decision)
-- **LLM abstraction**: `@langchain/core` + `@langchain/anthropic`, `@langchain/openai`, `@langchain/google-genai` — `BaseChatModel` is the public contract; `.bindTools()` forces structured output. LangChain.js is used **only** as the chat-model/tool-binding layer — no agents, chains, or RAG. (LangChain depends on `@google/genai` under the hood; the deprecated `@google/generative-ai` remains forbidden.)
+- **LLM abstraction**: `@langchain/core` + `@langchain/anthropic`, `@langchain/openai` — `BaseChatModel` is the public contract; `.bindTools()` forces structured output. LangChain.js is used **only** as the chat-model/tool-binding layer — no agents, chains, or RAG. (The deprecated `@google/generative-ai` remains forbidden; Google/Gemini support is deferred post-v1.)
 - **Node version**: `>=22.12` — Node 20 reached EOL on 2026-04-30
 - **pdfjs-dist v5 in Node**: import from legacy build path (`pdfjs-dist/legacy/build/pdf.mjs`) with a custom `CanvasFactory` backed by `@napi-rs/canvas`
 - **Concurrency**: `p-limit` — bounded LLM concurrency
@@ -34,10 +34,9 @@ An open-source Node.js / TypeScript utility that converts PDF documents to DOCX 
 | **pdfjs-dist** | `^5.7.284` | PDF parsing + rasterization primitive | Mozilla's reference PDF stack, ~2M weekly downloads, actively maintained (last release ~2 weeks ago). Gives the structured `getTextContent()` items (with `transform`, font, width) **and** drawing operator list **and** `render()` to a canvas — the three things the plan needs. v5 is ESM-only; import the **legacy build** for Node: `pdfjs-dist/legacy/build/pdf.mjs`. |
 | **@napi-rs/canvas** | `^1.0.0` | Canvas backend for pdfjs `render()` | Prebuilt N-API binaries for macOS/Linux/Windows (incl. linux-musl, arm64) — no `node-gyp` / `node-canvas` build pain, works on serverless / Alpine. v1.0 shipped May 2026 (stable API). Pair with pdfjs by constructing a `NodeCanvasFactory` that returns `@napi-rs/canvas` `Canvas` instances. |
 | **docx** (dolanmiu) | `^9.6.1` | DOCX generation | Actively maintained (multiple 2026 releases). Declarative AST-style API that maps cleanly onto our shared `Block`/`TextRun` types. Only material gap: no first-class equations (OMML) — already acknowledged in the plan as out-of-scope for v1. |
-| **@langchain/core** | `^0.3.x` | Chat-model + tool-binding abstraction | `BaseChatModel` is the single contract callers see; `.bindTools()` standardizes forced structured output across the three providers. Used **only** as the chat-model layer — no agents/chains/RAG. |
+| **@langchain/core** | `^0.3.x` | Chat-model + tool-binding abstraction | `BaseChatModel` is the single contract callers see; `.bindTools()` standardizes forced structured output across the v1 providers (Anthropic, OpenAI). Used **only** as the chat-model layer — no agents/chains/RAG. |
 | **@langchain/anthropic** | `^0.3.x` | LangChain Anthropic provider | `ChatAnthropic` — vision via image content parts; tool-bound for structured `Block[]` output. Primary provider for v1 (Phase 4). |
 | **@langchain/openai** | `^0.4.x` | LangChain OpenAI provider | `ChatOpenAI` — Responses-API-backed; tool-bound for structured output. Added in Phase 6. |
-| **@langchain/google-genai** | `^0.2.x` | LangChain Gemini provider | `ChatGoogleGenerativeAI` — wraps `@google/genai` v2; LCD schema must avoid `oneOf`/`anyOf` (Gemini constraint still applies through the wrapper). Added in Phase 6. |
 | **p-limit** | `^7.3.0` | Bounded concurrency for LLM calls | Sindre Sorhus, pure ESM, 6 lines of code, billions of installs. Exactly the primitive needed for "4–8 concurrent LLM calls." No reason to roll our own. Note: v6+ is ESM-only — fine because we ship ESM-first. |
 ### Supporting Libraries
 | Library | Version | Purpose | When to Use |

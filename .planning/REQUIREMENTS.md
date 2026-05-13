@@ -52,13 +52,13 @@ REQ-ID format: `[CATEGORY]-[NUMBER]`. Categories: AST, EXT (extract), TRI (triag
 
 - [ ] **LLM-01**: Define `LlmProvider` interface with a single method: `convertPage(input: LlmCallInput) → Promise<LlmCallResult>` where `LlmCallInput` includes `{ pngBuffer, pageNumber, systemPrompt, toolSchema }`
 - [ ] **LLM-02**: System prompt enforces three rules verbatim: reproduce exact text (no paraphrasing/normalization/typo correction), emit blocks in natural reading order (finish one column before the next), skip page artifacts (page numbers, running headers/footers, watermarks)
-- [ ] **LLM-03**: Force structured output via tool-use: the LCD JSON Schema for `Block[]` is generated from Zod v4 (no `oneOf`/`anyOf`/recursive `$ref` — compatible with all three providers)
+- [ ] **LLM-03**: Force structured output via tool-use: the LCD JSON Schema for `Block[]` is generated from Zod v4 (kept conservative — no `oneOf`/`anyOf`/recursive `$ref` — for compatibility with Anthropic and OpenAI v1 providers)
 - [ ] **LLM-04**: Zod-validate tool output before mapping to AST; map directly with no parsing in the happy path
 - [ ] **LLM-05**: Implement `AnthropicProvider` (claude vision + forced tool-use) — primary provider for v1
 - [ ] **LLM-06**: Implement `OpenAIProvider` (Responses API, `strict: true` tool schema)
-- [ ] **LLM-07**: Implement `GoogleProvider` (Gemini function-declarations, flattened schema; `@google/genai` v2)
-- [ ] **LLM-08**: Provider selection via `provider: "anthropic" | "openai" | "google"` option (CLI: `--provider`); model selection via `model` option (CLI: `--model`)
-- [ ] **LLM-09**: API keys via env vars (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`); programmatic override via options
+- [ ] **LLM-07** *(superseded — Deferred post-v1)*: ~~Implement `GoogleProvider` (Gemini function-declarations, flattened schema; `@google/genai` v2)~~ — v1 ships Anthropic + OpenAI only; Google support lands as its own post-v1 phase.
+- [ ] **LLM-08**: Provider selection via `provider: "anthropic" | "openai"` option (CLI: `--provider`); model selection via `model` option (CLI: `--model`)
+- [ ] **LLM-09**: API keys via env vars (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`); programmatic override via options
 - [ ] **LLM-10**: One LLM call per page (no multi-page batching)
 - [ ] **LLM-11**: Provider-shared rate-limit backoff with per-page retry cap; provider-specific 429 normalization into one error code
 
@@ -111,7 +111,7 @@ REQ-ID format: `[CATEGORY]-[NUMBER]`. Categories: AST, EXT (extract), TRI (triag
 - [ ] **QUAL-04**: `corpus/scripts/fetch.ts` reproducibly fetches the corpus from public URLs (no PDFs committed to the repo if license forbids redistribution)
 - [ ] **QUAL-05**: Quality run produces measurable numbers — validation pass rate, token recall median, numeric fidelity rate, reading-order accuracy — published in README
 - [ ] **QUAL-06**: 5-iteration memory stress test on a 200-page PDF passes with RSS within 20% across runs (gated as a release-blocker)
-- [ ] **QUAL-07**: All three providers (Anthropic, OpenAI, Google) exercised in CI on every PR via a tiny shared smoke fixture on cheap models (Haiku-class, GPT-mini-class, Gemini Flash)
+- [ ] **QUAL-07**: Both providers (Anthropic, OpenAI) exercised in CI on every PR via a tiny shared smoke fixture on cheap models (Haiku-class, GPT-mini-class)
 
 ### Distribution
 
@@ -184,7 +184,7 @@ REQ-ID format: `[CATEGORY]-[NUMBER]`. Categories: AST, EXT (extract), TRI (triag
 | LLM-04 | Phase 4 | Pending |
 | LLM-05 | Phase 4 | Pending |
 | LLM-06 | Phase 6 | Pending |
-| LLM-07 | Phase 6 | Pending |
+| LLM-07 | Deferred (post-v1) | Superseded |
 | LLM-08 | Phase 6 | Pending |
 | LLM-09 | Phase 6 | Pending |
 | LLM-10 | Phase 4 | Pending |
