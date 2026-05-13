@@ -70,7 +70,7 @@ See `REQUIREMENTS.md` for the full v2 requirement list with REQ-IDs.
 
 - **Tech stack**: Node.js + TypeScript — required
 - **PDF parsing + font extraction**: `pdfjs-dist` v5 (legacy build) with `@napi-rs/canvas` `CanvasFactory`
-- **DOCX generation**: starts with `docx` (dolanmiu) but expected to require **raw OOXML XML emission** for absolute-positioned text frames; budget for a Phase 1 spike to confirm. May replace `docx` entirely with a hand-rolled OOXML emitter + jszip.
+- **DOCX generation** (Phase 11): **raw OOXML + jszip** — locked by DGEN-01 spike (Phase 8). See `.planning/decisions/8-DGEN-LIB/8-DGEN-LIB.md`. dolanmiu/docx failed two of three D-08 gates (Word repair dialog; frame at wrong position). `jszip` must be promoted from devDependency to dependency in Phase 11; `docx` (dolanmiu) removed from runtime deps.
 - **LLM abstraction**: `@langchain/core` + `@langchain/anthropic`, `@langchain/openai` — `BaseChatModel` + `.bindTools()`. No agents, chains, RAG.
 - **Concurrency**: `p-limit` for bounded LLM calls
 - **Node version**: `>=22.12`
@@ -90,7 +90,7 @@ See `REQUIREMENTS.md` for the full v2 requirement list with REQ-IDs.
 | Scanned pages → vision-LLM OCR with bounding boxes | Only way to get editable text on no-text-layer PDFs | — Locked v2 |
 | Full-page-image fallback when reconstruction fails | Always ship something visually faithful; degrade gracefully on non-editable rather than fail | — Locked v2 |
 | Manual visual validation (no LibreOffice / SSIM / headless Word) | Avoids 400 MB external binary, render-gap-vs-Word problem, serverless-incompatibility; maintainer-driven validation is realistic for indie OSS | — Locked v2 |
-| Likely drop `docx` (dolanmiu) for raw OOXML emission | dolanmiu/docx's absolute-positioned text-frame support is partial; raw OOXML is the honest path | — Spike in v2 Phase 1 |
+| Drop `docx` (dolanmiu); emit DOCX via raw OOXML + jszip | DGEN-01 spike (Phase 8): dolanmiu/docx failed Word's repair-dialog gate and rendered the frame at the wrong y-coordinate; raw OOXML passed all three D-08 gates. See `.planning/decisions/8-DGEN-LIB/8-DGEN-LIB.md`. | — Locked v2 (Phase 8 DGEN-01) |
 | Hybrid per-page routing (deterministic + LLM) over single-strategy *(v1)* | — | Superseded by per-region routing in v2 |
 | Shared semantic AST as the only pipeline contract *(v1)* | — | Superseded by geometry-AST in v2 |
 | Validation flags pages but doesn't fail conversion *(v1)* | — | Superseded — no automated validation in v2 |
