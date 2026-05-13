@@ -25,6 +25,21 @@ vi.mock("@langchain/anthropic", () => {
   return { ChatAnthropic: FakeChatAnthropic };
 });
 
+const mockOpenAIInvoke = vi.fn();
+const mockOpenAIBindTools = vi.fn();
+vi.mock("@langchain/openai", () => {
+  class FakeChatOpenAI {
+    bindTools(...args: unknown[]) {
+      mockOpenAIBindTools(...args);
+      return { invoke: mockOpenAIInvoke };
+    }
+    invoke(...args: unknown[]) {
+      return mockOpenAIInvoke(...args);
+    }
+  }
+  return { ChatOpenAI: FakeChatOpenAI };
+});
+
 vi.mock("../validate/index.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../validate/index.js")>();
   return { ...original, validatePage: vi.fn() };
@@ -49,13 +64,17 @@ afterAll(() => {
 });
 
 const ORIGINAL_KEY = process.env["ANTHROPIC_API_KEY"];
+const ORIGINAL_OPENAI_KEY = process.env["OPENAI_API_KEY"];
 beforeEach(() => {
   vi.clearAllMocks();
   process.env["ANTHROPIC_API_KEY"] = "test-key-mock";
+  process.env["OPENAI_API_KEY"] = "test-openai-key-mock";
 });
 afterEach(() => {
   if (ORIGINAL_KEY === undefined) delete process.env["ANTHROPIC_API_KEY"];
   else process.env["ANTHROPIC_API_KEY"] = ORIGINAL_KEY;
+  if (ORIGINAL_OPENAI_KEY === undefined) delete process.env["OPENAI_API_KEY"];
+  else process.env["OPENAI_API_KEY"] = ORIGINAL_OPENAI_KEY;
 });
 
 function queueLlmResponse(label = "mocked content") {
@@ -117,6 +136,72 @@ describe("convert (mocked LLM)", () => {
     expect(report.pagesRetried).toEqual([1]);
     expect(report.pagesFlagged).toEqual([1]);
     expect(mockInvoke).toHaveBeenCalledTimes(2);
+  });
+
+  it("routes to OpenAI factory when opts.llm.provider === 'openai' and passes SUBMIT_PAGE_TOOL_OPENAI to bindTools", async () => {
+    const out = path.join(work, "openai.docx");
+    vpMock.mockReturnValue({ ok: true, reasons: [], checks: {} });
+    mockOpenAIInvoke.mockResolvedValue({
+      tool_calls: [
+        {
+          name: "submit_page",
+          args: { blocks: [{ type: "paragraph", runs: [{ text: "openai-route" }] }] },
+        },
+      ],
+    });
+
+    const report = await convert(FIXTURE, out, {
+      alwaysLLM: true,
+      pages: "1",
+      llm: { provider: "openai", openai: { apiKey: "k" } },
+    });
+
+    expect(report.pagesLlm).toBe(1);
+    // Anthropic mock was NOT used
+    expect(mockInvoke).not.toHaveBeenCalled();
+    // OpenAI bindTools received SUBMIT_PAGE_TOOL_OPENAI (strict-shaped tool)
+    expect(mockOpenAIBindTools).toHaveBeenCalled();
+    const tools = mockOpenAIBindTools.mock.calls[0]?.[0] as Array<Record<string, unknown>>;
+    expect(tools?.[0]?.["name"]).toBe("submit_page");
+    expect(tools?.[0]?.["strict"]).toBe(true);
+    expect(
+      (tools?.[0]?.["schema"] as Record<string, unknown> | undefined)?.["additionalProperties"],
+    ).toBe(false);
+  });
+
+  it("routes to Anthropic factory by default (no provider field) — OpenAI mock untouched", async () => {
+    const out = path.join(work, "default.docx");
+    vpMock.mockReturnValue({ ok: true, reasons: [], checks: {} });
+    queueLlmResponse("default-route");
+
+    const report = await convert(FIXTURE, out, {
+      alwaysLLM: true,
+      pages: "1",
+    });
+
+    expect(report.pagesLlm).toBe(1);
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    expect(mockOpenAIInvoke).not.toHaveBeenCalled();
+    expect(mockOpenAIBindTools).not.toHaveBeenCalled();
+  });
+
+  it("RunReport.pages surfaces per-page details (pageNumber, strategy, confidence, flags, reasons)", async () => {
+    const out = path.join(work, "pages-detail.docx");
+    vpMock.mockReturnValue({ ok: true, reasons: [], checks: {} });
+    queueLlmResponse("p1");
+    queueLlmResponse("p2");
+
+    const report = await convert(FIXTURE, out, { alwaysLLM: true });
+    expect(Array.isArray(report.pages)).toBe(true);
+    expect(report.pages.length).toBe(report.pagesTotal);
+    const p0 = report.pages[0];
+    expect(p0).toMatchObject({
+      pageNumber: expect.any(Number),
+      strategy: expect.stringMatching(/deterministic|llm/),
+      confidence: expect.any(Number),
+      flags: expect.any(Array),
+      reasons: expect.any(Array),
+    });
   });
 
   it("bounded concurrency: max in-flight ≤ opts.llm.concurrency", async () => {

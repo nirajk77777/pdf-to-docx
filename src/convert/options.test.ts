@@ -74,6 +74,33 @@ describe("parseConvertOptions — deep merge", () => {
   });
 });
 
+describe("parseConvertOptions — provider/openai", () => {
+  it("accepts llm.provider === 'openai'", () => {
+    const p = parseConvertOptions({ llm: { provider: "openai" } });
+    expect(p.llm.provider).toBe("openai");
+  });
+
+  it("rejects unknown llm.provider value", () => {
+    expect(() =>
+      ConvertOptionsSchema.parse({ llm: { provider: "gemini" as never } }),
+    ).toThrow();
+  });
+
+  it("round-trips llm.openai sub-bag", () => {
+    const p = parseConvertOptions({
+      llm: {
+        openai: { apiKey: "k", model: "m", maxRetries: 2, timeoutMs: 5000 },
+      },
+    });
+    expect(p.llm.openai).toEqual({
+      apiKey: "k",
+      model: "m",
+      maxRetries: 2,
+      timeoutMs: 5000,
+    });
+  });
+});
+
 describe("ConvertOptionsSchema — rejection", () => {
   it("rejects sub-floor dpi", () => {
     expect(() => ConvertOptionsSchema.parse({ llm: { dpi: 50 } })).toThrow();

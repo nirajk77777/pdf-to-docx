@@ -31,7 +31,7 @@ export interface AnthropicOpts {
   timeoutMs?: number;
 }
 
-const SUBMIT_PAGE_TOOL = {
+export const SUBMIT_PAGE_TOOL = {
   name: "submit_page",
   description: "Emit the page content as a structured list of blocks in natural reading order.",
   schema: LlmToolJsonSchema,
@@ -55,11 +55,12 @@ export async function convertPage(
   model: BaseChatModel,
   input: { pngBuffer: Buffer; pageNumber: number },
   config?: { signal?: AbortSignal },
+  toolDef: { name: string; description: string; schema: Record<string, unknown> } = SUBMIT_PAGE_TOOL,
 ): Promise<PageContent> {
   if (typeof model.bindTools !== "function") {
     throw new Error("Provided chat model does not implement bindTools (required for forced submit_page tool use)");
   }
-  const bound = model.bindTools([SUBMIT_PAGE_TOOL], {
+  const bound = model.bindTools([toolDef], {
     tool_choice: "submit_page",
   });
   const message = new HumanMessage({
