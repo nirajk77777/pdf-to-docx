@@ -51,6 +51,20 @@ export function createAnthropicChatModel(opts: AnthropicOpts = {}): ChatAnthropi
   });
 }
 
+function stripNulls(value: unknown): unknown {
+  if (value === null) return undefined;
+  if (Array.isArray(value)) return value.map(stripNulls);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      const next = stripNulls(v);
+      if (next !== undefined) out[k] = next;
+    }
+    return out;
+  }
+  return value;
+}
+
 export async function convertPage(
   model: BaseChatModel,
   input: { pngBuffer: Buffer; pageNumber: number },
@@ -69,6 +83,7 @@ export async function convertPage(
         type: "image",
         source_type: "base64",
         mimeType: "image/png",
+        mime_type: "image/png",
         data: input.pngBuffer.toString("base64"),
       },
       { type: "text", text: `Extract the content of page ${input.pageNumber}.` },
@@ -80,6 +95,6 @@ export async function convertPage(
   if (!call || call.name !== "submit_page") {
     throw new Error(`LLM did not call submit_page (got: ${call?.name ?? "none"})`);
   }
-  const parsed = LlmToolInput.parse(call.args);
+  const parsed = LlmToolInput.parse(stripNulls(call.args));
   return mapLlmBlocksToPageContent(parsed.blocks, input.pageNumber);
 }

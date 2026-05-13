@@ -37,11 +37,16 @@ export function createOpenAIChatModel(opts: OpenAIOpts = {}): ChatOpenAI {
   if (!apiKey) {
     throw new Error("OpenAI API key missing: set OPENAI_API_KEY or pass opts.apiKey");
   }
+  const model = opts.model ?? "gpt-4o-mini";
+  // Newer reasoning-family models (gpt-5*, o1*, o3*) only accept the default
+  // temperature; setting 0 yields a 400. Only pin temperature for legacy chat
+  // models where it's still supported.
+  const supportsTemperature = !/^(gpt-5|o1|o3)/i.test(model);
   return new ChatOpenAI({
     apiKey,
-    model: opts.model ?? "gpt-4o-mini",
+    model,
     maxRetries: opts.maxRetries ?? 3,
     timeout: opts.timeoutMs ?? 120_000,
-    temperature: 0,
+    ...(supportsTemperature ? { temperature: 0 } : {}),
   });
 }
