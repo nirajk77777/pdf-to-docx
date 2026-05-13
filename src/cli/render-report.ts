@@ -21,7 +21,8 @@
 import type { RunReport } from "../index.js";
 
 const COLUMNS = ["Page", "Strategy", "Conf", "Flags", "Reasons"] as const;
-const WIDTHS = [6, 13, 6, 20, 40] as const;
+const WIDTHS: readonly [number, number, number, number, number] = [6, 13, 6, 20, 40];
+const REASONS_WIDTH = WIDTHS[4];
 
 export function renderHumanReport(report: RunReport, outputPath: string): string {
   const rows: string[][] = [Array.from(COLUMNS)];
@@ -31,10 +32,10 @@ export function renderHumanReport(report: RunReport, outputPath: string): string
       p.strategy,
       p.confidence.toFixed(2),
       p.flags.length ? p.flags.join(",") : "-",
-      truncate(p.reasons.length ? p.reasons.join("; ") : "-", WIDTHS[4]),
+      truncate(p.reasons.length ? p.reasons.join("; ") : "-", REASONS_WIDTH),
     ]);
   }
-  const lines = rows.map((r) => r.map((c, i) => c.padEnd(WIDTHS[i])).join("  "));
+  const lines = rows.map((r) => r.map((c, i) => c.padEnd(WIDTHS[i] ?? 0)).join("  "));
   const retried = report.pagesRetried.length;
   const flagged = report.pagesFlagged.length;
   const summary = `Converted ${report.pagesTotal} pages: ${report.pagesDeterministic} deterministic, ${report.pagesLlm} LLM (${retried} retried, ${flagged} flagged) in ${report.totalDurationMs}ms → ${outputPath}`;
