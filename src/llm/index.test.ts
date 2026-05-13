@@ -6,7 +6,10 @@ describe("src/llm barrel", () => {
     const names = new Set(Object.keys(llm));
     for (const k of [
       "createAnthropicChatModel",
+      "createOpenAIChatModel",
       "convertPage",
+      "SUBMIT_PAGE_TOOL",
+      "SUBMIT_PAGE_TOOL_OPENAI",
       "SYSTEM_PROMPT",
       "LlmTextRun",
       "LlmCell",
@@ -14,6 +17,7 @@ describe("src/llm barrel", () => {
       "LlmToolInput",
       "LlmToolJsonSchema",
       "mapLlmBlocksToPageContent",
+      "toOpenAIStrict",
     ]) {
       expect(names.has(k)).toBe(true);
     }
