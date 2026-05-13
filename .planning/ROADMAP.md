@@ -1,151 +1,117 @@
-# Roadmap — pdf-to-docx v1
+# Roadmap — pdf-to-docx v2.0 (Visual-Fidelity Rewrite)
 
 **Granularity:** standard (7 phases)
 **Mode:** yolo
-**Last updated:** 2026-05-12
+**Last updated:** 2026-05-13
 
-The phase decomposition follows the research-derived dependency graph: `ast/` must be frozen first (it is the shared contract); `extract/` and `generate/` parallelize (both depend only on `ast/`); deterministic + triage follow extract; the LLM branch lands one provider first (Anthropic) alongside validate; orchestration ties everything together; remaining providers + CLI are thin wrappers; corpus + npm publish is last because quality numbers require a stable pipeline.
+This roadmap supersedes the v1 roadmap entirely. v1 phases 1–6 shipped; phase 7 (npm publish) was not completed before the v2 pivot. v1 phase numbers (1–7) are retained for history; v2 starts at **Phase 8** so the timeline is continuous.
+
+**Dependency shape:** geometry-AST + v1 archival + OOXML spike (Phase 8) must land before extraction (9), font embedding (10), or DOCX gen (11). LLM region pipeline (12) layers on top of extraction. Fallback + public API (13) ties everything together. Corpus + release (14) is last because release notes require a stable pipeline.
 
 ## Phases
 
-- [x] **Phase 1: Foundations (AST, Options, Context, CI)** — Freeze the shared semantic AST and the cross-cutting `RunContext`/`Telemetry`/`RunReport` shapes before anything depends on them; stand up CI matrix and Node `>=22.12` enforcement. ✓ 2026-05-12
-- [x] **Phase 2: Extract + Generate (parallel)** — Implement the only pdfjs-dist consumer (`extract/`) and, in parallel, the AST-only DOCX generator (`generate/`) with a single shared numbering bank; dual ESM+CJS publish scaffold. ✓ 2026-05-12
-- [x] **Phase 3: Deterministic Backbone + Triage** — Produce the first end-to-end PDF → DOCX conversion with no LLM: doc-wide font stats, line/block grouping, classification, run merging, alignment, hyperlinks, plus pure per-page triage signals. ✓ 2026-05-12
-- [x] **Phase 4: LLM Branch (Anthropic) + Validate (parallel)** — Bring the vision-LLM page path online with Anthropic as the first provider (LCD JSON Schema, forced tool-use, structured output → AST), plus the multi-check hallucination validator with PUA/empty-text skip rules. (completed 2026-05-12)
-- [x] **Phase 5: Orchestration** — Wire extract → triage → branch → validate → generate into the single internal pipeline; bounded LLM concurrency, one-shot re-render-on-validation-failure retry, optional cost guard, 5% double-pipeline diff sample, public `convert()` entry. ✓ 2026-05-13
-- [ ] **Phase 6: Remaining Providers + CLI** — Add `OpenAIProvider` behind the same `LlmProvider` interface; ship the CLI; two-provider CI smoke on every PR. (Google/Gemini deferred post-v1.)
-- [ ] **Phase 7: Corpus, Quality Numbers, npm Publish** — License-audited public test corpus, measurable quality numbers in README, memory stress test as release-blocker, MIT license, GitHub public repo, npm publish under semver.
+- [ ] **Phase 8: Geometry-AST Foundation + V1 Archival + OOXML Spike** — Freeze the geometry-AST as the shared contract, archive the v1 semantic pipeline, and spike whether dolanmiu/docx can emit absolute-positioned text frames at the required fidelity (otherwise switch to raw OOXML emission).
+- [ ] **Phase 9: Geometry Extraction** — Per-glyph positions, font metrics, glyph clustering into text frames, embedded raster image extraction, vector-region rasterization. Deterministic, pdfjs-only.
+- [ ] **Phase 10: Font Extraction & Embedding** — Extract embedded font programs from the PDF, honor `fsType` no-embed flags, subset, embed into `word/fonts/` + `fontTable.xml`. Substitute when forbidden and report the substitution.
+- [ ] **Phase 11: DOCX Generation v2** — AST-only generator that walks `DocumentGeometry` and emits text frames, anchored images/rasters, page-image fallback. Page geometry matches source exactly. Either via dolanmiu/docx or raw OOXML — decision from Phase 8.
+- [ ] **Phase 12: LLM Region Pipeline (Anthropic + OpenAI)** — Region triage that decides which regions need LLM help; vision-LLM OCR for scanned pages and ambiguous clusters; two providers behind the `BaseChatModel` contract; bounded concurrency.
+- [ ] **Phase 13: Fallback Path + Public API (`convert()` + CLI)** — Full-page-image fallback when reconstruction fails; new `convert()` signature; CLI rewritten on top of v2; v1 hybrid routing removed from `src/convert.ts`.
+- [ ] **Phase 14: Test Corpus + Quality Notes + v2.0.0 Release** — License-clean visual-fidelity corpus, README rewrite with side-by-side screenshots, CHANGELOG for the v1→v2 break, npm publish at v2.0.0.
 
 ## Phase Details
 
-### Phase 1: Foundations (AST, Options, Context, CI)
-**Goal**: A stable shared semantic AST and pipeline plumbing exist that every downstream module can depend on without churn.
-**Depends on**: Nothing (first phase)
-**Requirements**: AST-01, AST-02, AST-03, AST-04, API-07, DIST-03
+### Phase 8: Geometry-AST Foundation + V1 Archival + OOXML Spike
+**Goal**: A stable geometry-AST exists, v1 semantic code is archived out of the live tree, and we know whether to use dolanmiu/docx or raw OOXML for absolute-positioned text frames.
+**Depends on**: Nothing (first v2 phase)
+**Requirements**: GAST-01..07, V1A-01..04, DGEN-01
+**Plans:** 3 plans
+Plans:
+- [ ] 08-01-PLAN.md — Geometry-AST Zod schema (src/geometry/ with schema.ts, types.ts, index.ts, tests)
+- [ ] 08-02-PLAN.md — V1 Archival (move v1 pipeline to src/_v1-archive/, stubs, tooling exclusions)
+- [ ] 08-03-PLAN.md — DGEN-01 spike (dolanmiu vs raw OOXML text-frame decision + artifact)
 **Success Criteria** (what must be TRUE):
-  1. `Block`, `TextRun`, `PageContent`, `DocumentAST` are exported from `src/ast/` with the exact shapes specified in `plan.md` — and TypeScript's exhaustiveness check fires when a new block variant is added.
-  2. A single Zod v4 schema mirrors the AST and is the source of truth from which TypeScript types and (later) LLM tool-use JSON Schemas are derived.
-  3. `package.json` enforces `engines.node >=22.12`; a project initialized on Node 20 refuses to install.
-  4. CI runs green on the full matrix (ubuntu / macOS / windows × Node 22 / Node 24) for a hello-world build that imports the AST types.
-**Plans**: 3 plans
-- [x] 01-01-PLAN.md (Wave 1) -- Package scaffold: package.json (engines.node >=22.12), tsconfig (strict + NodeNext), Biome, vitest, tsdown dual-publish, LICENSE -- API-07, DIST-03
-- [x] 01-02-PLAN.md (Wave 2) -- AST + Zod schema: Block/TextRun/PageContent/DocumentAST as discriminated union with z.infer-derived types and assertNever exhaustiveness proof -- AST-01..04
-- [x] 01-03-PLAN.md (Wave 2) -- CI matrix: ubuntu/macos/windows x Node 22/24 + engine-floor proof + Dependabot -- DIST-03, API-07
+  1. `src/geometry/` exports `PageGeometry`, `Region` (discriminated union of `TextFrame | ImageRegion | RasterRegion | PageImage`), `DocumentGeometry`, and `FontAsset` with shapes specified in REQUIREMENTS.md GAST-01..07 — and TypeScript's exhaustiveness check fires on `Region` switches when a new variant is added.
+  2. A single Zod v4 schema mirrors the geometry-AST and is the SSOT from which TypeScript types and the LLM tool-use JSON Schema are derived (`z.toJSONSchema`).
+  3. `src/_v1-archive/` contains the old `ast/`, `deterministic/`, `triage/`, `validate/`, `llm/map-to-page.ts`, `llm/system-prompt.ts`, and v1 fixtures; `src/index.ts` no longer exports any of these; the package builds and tests pass with the archive in place.
+  4. A spike artifact (`.planning/decisions/8-DGEN-LIB.md`) records whether dolanmiu/docx can emit a Word-readable text frame with absolute positioning at a fixed `(x, y, w, h)` in PDF points, with the verification screenshot attached and the lib-choice decision locked.
 
-
-### Phase 2: Extract + Generate (parallel)
-**Goal**: Given a real PDF in, structured per-page layout comes out; given an AST in, a valid DOCX file comes out — both verified independently against fixtures.
-**Depends on**: Phase 1
-**Requirements**: EXT-01, EXT-02, EXT-03, EXT-04, EXT-05, EXT-06, EXT-07, GEN-01, GEN-02, GEN-03, GEN-04, GEN-05, GEN-06, GEN-07, GEN-08, GEN-09, GEN-10, GEN-11, API-06, DIST-04
+### Phase 9: Geometry Extraction
+**Goal**: A real PDF in, a `DocumentGeometry` out with text frames, image regions, and raster regions placed at PDF coordinates — pdfjs-only, no LLM, no Word.
+**Depends on**: Phase 8
+**Requirements**: GEXT-01..07
 **Success Criteria** (what must be TRUE):
-  1. Opening a real PDF via `openPdf(path)` yields per-page `RawPage` with text items (position + font + style), drawing operators, `hasImages`, plus on-demand 200 DPI PNG rasterization — using pdfjs-dist v5's legacy build path with a custom `@napi-rs/canvas` `CanvasFactory`.
-  2. Encrypted PDFs surface a typed error (not silent zero pages); a 5-iteration RSS stress test on a 200-page PDF shows memory within 20% across runs (cleanup discipline verified).
-  3. Given a hand-built `DocumentAST` fixture, `generateDocx(ast, out)` produces a DOCX that opens in Microsoft Word desktop **and** Word Online with headings, paragraphs, three+ ordered lists, tables (with col/row span), images, hyperlinks, page breaks, and document metadata rendering correctly — verified via the single-shared-numbering-bank discipline.
-  4. The generator never branches on `PageContent.source` — identical AST inputs produce identical DOCX output regardless of which pipeline created the AST.
-  5. The published package layout (dual ESM+CJS, `exports` map, types-correct under `@arethetypeswrong/cli` and `publint`) installs and `import { generateDocx }`/`require()`-works in fresh CJS, ESM, and Next.js consumer projects.
-**Plans**: 3 plans
-- [x] 02-01-extract-PLAN.md (Wave 1) -- src/extract/: pdfjs-dist v5 legacy + @napi-rs/canvas CanvasFactory, RawPage extraction, 200 DPI PNG rasterization, raw text, metadata, typed errors (PdfEncryptedError/PdfOpenError), 5-iter RSS stress harness, license-clean PDF fixtures + MANIFEST -- EXT-01..07, API-06
-- [x] 02-02-generate-PLAN.md (Wave 1) -- src/generate/: AST-only source-blind walker, shared abstract numbering bank (5 styles, per-list-instance counter), discriminated-union dispatch with assertNever, OOXML structural verification via jszip + fast-xml-parser, byte-equality source-blindness test -- GEN-01..11, API-06
-- [x] 02-03-publish-scaffold-PLAN.md (Wave 2) -- Install-matrix fixtures (CJS, ESM, Next.js) consuming the packed tarball + CI workflow gating every PR -- DIST-04
+  1. `extractGeometry(pdfPath)` opens a digital-native PDF and emits per-page `PageGeometry` with text frames whose `(x, y, w, h)` boxes correspond visually (within ±2pt) to the source layout.
+  2. Embedded raster images appear as `ImageRegion`s with the correct placement transform; the byte payload is decoded PNG/JPEG ready for DOCX embedding.
+  3. Vector drawing operators are clustered by bounding-box overlap and rasterized at 200 DPI into `RasterRegion`s at their bounding boxes — charts, callout boxes, logos, page backgrounds all appear as raster regions.
+  4. Encrypted PDFs surface `PdfEncryptedError`; a 5-iteration RSS stress test on a 200-page PDF shows memory within 20% across runs.
 
-### Phase 3: Deterministic Backbone + Triage
-**Goal**: Clean-text PDFs convert end-to-end with no LLM call, and every page has a pure, loggable triage decision that decides whether the LLM branch will be needed.
-**Depends on**: Phase 2
-**Requirements**: DET-01, DET-02, DET-03, DET-04, DET-05, DET-06, DET-07, DET-08, DET-09, TRI-01, TRI-02, TRI-03, TRI-04, TRI-05
+### Phase 10: Font Extraction & Embedding
+**Goal**: Fonts used by the PDF appear in the generated DOCX as actual embedded font files, except where the PDF marks them as no-embed.
+**Depends on**: Phase 8 (needs `FontAsset` shape)
+**Requirements**: FONT-01..06
 **Success Criteria** (what must be TRUE):
-  1. A clean single-column text PDF passes through `extract → deterministic → generate` end-to-end and produces a DOCX whose headings, paragraphs, ordered/unordered lists, bold/italic runs, alignments, and hyperlinks faithfully match the source — with zero LLM calls.
-  2. `computeDocStats(pages)` derives document-wide median font size and a sorted `headingSizes` bucket once per document, and heading levels assigned to blocks are consistent across pages (a "Section X" heading on page 2 is the same H-level as "Section Y" on page 50).
-  3. `triagePage(rawPage)` is pure and returns `{ strategy, reasons[], signals }` for every page; multi-column, table-drawing, image-bearing, rotated-text, and PUA-garbage pages route to `"llm"` with a human-readable reason recorded; `alwaysLLM: true` and `noLLM: true` overrides take effect deterministically.
-  4. Per-page deterministic confidence starts at 0.95 and is reduced by unhandled signals; the value is observable in the (pre-orchestration) `PageContent` it emits.
-**Plans**: 3 plans
-- [x] 03-01-PLAN.md (Wave 1) -- AST listStyle + RawPage extension (pageWidth/pageHeight/linkAnnotations/line DrawingOp) + src/deterministic/* (computeDocStats, cluster-lines, join-line, group-blocks, classify-block, detect-alignment, thread-hyperlinks, confidence, buildPage) + generator listStyle routing -- DET-01..09
-- [x] 03-02-PLAN.md (Wave 2) -- src/triage/* (signals: columns, pua, table-drawings, rotation, aggregator; pure triagePage with override-first precedence + configurable thresholds) -- TRI-01..05
-- [x] 03-03-PLAN.md (Wave 3) -- src/pipeline/run-deterministic.ts + SC#1 integration test + synthetic deterministic-showcase.pdf fixture (internal-only; not exported from src/index.ts) -- DET-01..09, TRI-01
+  1. `extractFonts(pdfDoc)` returns a `FontAsset[]` with embedded font program bytes (CFF / TrueType / OpenType) per unique font referenced anywhere in the document.
+  2. Each `FontAsset` carries its `fsType` (or Type1/CFF equivalent) and a boolean `canEmbed`; fonts with `canEmbed = false` are recorded as substitution candidates and not embedded.
+  3. The generator (stub for now, real in Phase 11) writes embeddable fonts to `word/fonts/*.ttf` and registers them in `word/fontTable.xml`, producing a DOCX that opens in Word with the embedded fonts visibly applied.
+  4. Font subsetting reduces embedded buffer size to glyphs actually used; substitution decisions are surfaced in the run report.
 
-### Phase 4: LLM Branch (Anthropic) + Validate (parallel)
-**Goal**: A single rasterized page can be sent to a vision LLM, returned as structured tool-use output, mapped to `PageContent`, and independently checked for hallucinations before being trusted.
-**Depends on**: Phase 3
-**Requirements**: LLM-01, LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11, VAL-01, VAL-02, VAL-03, VAL-05
+### Phase 11: DOCX Generation v2
+**Goal**: Given a `DocumentGeometry`, produce a DOCX that opens in Word with text frames at absolute positions, images/rasters anchored, and page geometry matching the source.
+**Depends on**: Phase 8 (geometry-AST + lib decision), Phase 9 (real geometry to render), Phase 10 (embedded fonts ready)
+**Requirements**: DGEN-02..07
 **Success Criteria** (what must be TRUE):
-  1. LangChain.js `BaseChatModel` is the chat-model contract callers see; there is no project-owned `LlmProvider` interface. `src/llm/` owns the system prompt and the LCD JSON Schema as single-source-of-truth constants and binds them via `.bindTools()`; the provider factory is a thin function around `new ChatAnthropic(...)` and never embeds prompts or schema. Errors propagate as LangChain's typed errors (no project-owned error-code normalization in this phase).
-  2. The `AnthropicProvider` factory returns a `ChatAnthropic` bound to a hand-written LCD JSON Schema (no `oneOf`/`anyOf`/recursive `$ref` — the same schema is reused for `ChatOpenAI` in Phase 6); a single page PNG → Zod-valid `Block[]` via `model.bindTools([tool]).invoke([HumanMessage(image+text)])`. Rate-limit 429s are handled by LangChain's built-in `maxRetries` with exponential backoff (configured at construction time).
-  3. The system prompt enforces the three rules verbatim — exact text (no paraphrasing or typo correction), natural reading order (finish a column before moving on), skip page artifacts (page numbers, running headers/footers, watermarks) — and is captured as a single source-of-truth constant.
-  4. `validatePage(rawText, pageContent)` runs token recall, ordered LCS ratio, numeric-token multiset equality, and length ratio against configurable thresholds; pages with empty raw text or PUA-character ratio > 2% are skipped with "no validation baseline" noted; validation failures **flag** the page (do not fail the conversion).
-**Plans**: 2 plans
-- [x] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
-- [x] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
+  1. Given the `DocumentGeometry` produced in Phase 9 from a multi-column branded report fixture, `generateDocx(geom, out)` writes a DOCX that, opened in Word, places every text frame within ±2pt of the source PDF coordinates.
+  2. `ImageRegion`s and `RasterRegion`s appear as anchored Word pictures at their source positions; image bytes are stored once in `word/media/` and deduplicated when the same image appears multiple times.
+  3. A `PageImage` region produces a full-page anchored picture with no text frames on that page.
+  4. Page width/height/margins in the DOCX exactly match the source PDF's page geometry.
+  5. The generator is source-blind — identical `DocumentGeometry` inputs produce byte-equal DOCX outputs regardless of how the geometry was produced (deterministic vs LLM-OCR).
 
-### Phase 5: Orchestration
-**Goal**: The library entry `convert(input, output, options)` runs the full hybrid pipeline end-to-end with bounded concurrency, a single retry feedback loop, and an assembled run report.
-**Depends on**: Phase 4
-**Requirements**: ORCH-01, ORCH-02, ORCH-03, ORCH-04, ORCH-05, ORCH-06, API-01, API-02, API-03, VAL-04
+### Phase 12: LLM Region Pipeline (Anthropic + OpenAI)
+**Goal**: Pages and regions that deterministic extraction can't handle (scanned pages, ambiguous clusters) get LLM intervention with bounded concurrency, producing geometry-AST regions that drop into the generator.
+**Depends on**: Phase 9 (deterministic geometry), Phase 11 (generator to consume the regions)
+**Requirements**: LREG-01..07
 **Success Criteria** (what must be TRUE):
-  1. A user calls `convert(input, output, options)` from a Node program and receives a `RunReport` listing per-page strategy, triage reasons, validation flags, and total duration — without setting any global state and safely runnable concurrently in the same process.
-  2. Bounded LLM concurrency wraps the **entire** per-page LLM attempt (call + rate-limit retries + validation re-render retry), not just the API call — so a 100-page document with 30 LLM-bound pages never exceeds the configured in-flight limit (default 4).
-  3. When a page fails validation, exactly one re-render-at-higher-DPI retry fires (e.g., 200 → 300 DPI); no further retry loops; an optional `costBudgetUSD` aborts the run cleanly when exceeded.
-  4. A `--pages 1-10,15,20-22` subset converts only those pages; the 5% double-pipeline diff sample runs both pipelines on a small random fraction of deterministic-eligible pages and records structural disagreement for ongoing triage calibration.
-  5. `ConvertOptions` is Zod-validated with deep-merged precedence (defaults < config file < programmatic options < CLI flags) and the public type exports (`Block`, `TextRun`, `PageContent`, `DocumentAST`, `ConvertOptions`, `RunReport`, `TriageDecision`) are stable from `src/index.ts`. The LLM chat-model parameter is typed as LangChain's `BaseChatModel`.
-**Plans**: 3 plans
-- [x] 05-01-PLAN.md (Wave 1) -- src/convert/: p-limit dep + page-range parser (InvalidPageRangeError, strict semantics) + ConvertOptionsSchema + CONVERT_DEFAULTS + parseConvertOptions deep-merge + RunContext/Logger interfaces -- ORCH-04, ORCH-06, API-03
-- [x] 05-02-PLAN.md (Wave 1) -- Upstream refactors: widen convertPage (model: BaseChatModel + optional { signal } -> RunnableConfig); add computeDocStatsFromFontSizes sibling in doc-stats.ts (computeDocStats becomes thin wrapper) -- ORCH-02, API-02
-- [x] 05-03-PLAN.md (Wave 2) -- src/convert.ts: convert() orchestrator (two-pass streaming stats, p-limit per-call, processLlmPage helper with one DPI-bump retry, AbortSignal wiring, sparse-array-fill page ordering, RunReport) + src/index.ts barrel updates + delete src/pipeline/run-deterministic.ts + integration tests (noLLM end-to-end + mocked-LLM mixed-page + opt-in live) -- ORCH-01, ORCH-02, ORCH-03, ORCH-04, ORCH-06, API-01, API-02, API-03
+  1. A pure region-triage function decides which regions on a page need LLM intervention (scanned-no-text-layer, unparseable encoding, ambiguous clustering) and emits an LLM-task list per page.
+  2. Vision-LLM OCR via Anthropic (`ChatAnthropic`) or OpenAI (`ChatOpenAI`) on a scanned page returns Zod-valid `TextFrame[]` with per-line `(text, x, y, w, h, font-hint, size-hint)`; these merge into `DocumentGeometry` and the generator from Phase 11 renders them indistinguishably from deterministic frames.
+  3. LLM calls run under bounded concurrency via `p-limit` (configurable, default 4); rate-limit retries use LangChain's `maxRetries`.
+  4. Invalid LLM output (Zod-parse failure or geometry-AST schema violation) triggers the full-page-image fallback for that page rather than failing the conversion; the failure reason is surfaced in the run report.
 
-### Phase 6: Remaining Providers + CLI
-**Goal**: Both LLM providers (Anthropic, OpenAI) work day-one through the same interface, exercised in CI on every PR, and end users can drive a conversion from the shell. (Google/Gemini deferred post-v1.)
-**Depends on**: Phase 5
-**Requirements**: LLM-06, LLM-08, LLM-09, API-04, API-05, QUAL-07 (LLM-07 deferred post-v1)
+### Phase 13: Fallback Path + Public API (`convert()` + CLI)
+**Goal**: The full pipeline runs end-to-end under one `convert()` call with a fallback escape hatch, and the CLI consumes the same code path.
+**Depends on**: Phase 11 (generator), Phase 12 (LLM regions)
+**Requirements**: FB-01..03, API2-01..04
 **Success Criteria** (what must be TRUE):
-  1. The same test PDF produces semantically equivalent DOCX output under `--provider anthropic` and `--provider openai` — each backed by the corresponding LangChain.js chat model (`ChatAnthropic`, `ChatOpenAI`); switching providers is a single CLI flag with no other code changes.
-  2. API keys resolve via env vars (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) with programmatic override via options; missing keys produce a friendly error pointing the user at the right env var, not a stack trace.
-  3. The `pdf-to-docx input.pdf output.docx` binary accepts `--provider`, `--model`, `--dpi`, `--concurrency`, `--always-llm`, `--no-llm`, `--no-validate`, `--pages`, `--verbose`, prints a human-readable per-page run report on completion, and emits structured JSON with `--json`.
-  4. CI runs a two-provider smoke fixture (Haiku-class, GPT-mini-class) on every PR — provider drift is caught before merge.
-**UI hint**: no
-**Plans**: 3 plans
-- [ ] 06-01-PLAN.md (Wave 1) -- src/llm/provider-openai.ts + to-openai-strict transform + ConvertOptions widen + lazy resolver branch + mocked-LLM + opt-in live tests -- LLM-06, LLM-08, LLM-09
-- [ ] 06-02-PLAN.md (Wave 1) -- Cross-doc Gemini drop: ROADMAP.md / REQUIREMENTS.md / PROJECT.md / CLAUDE.md edits per CONTEXT.md scope lock -- LLM-08, LLM-09 (LLM-07 explicitly deferred post-v1)
-- [ ] 06-03-PLAN.md (Wave 2) -- src/cli.ts (commander v14) + src/cli/render-report.ts + tsdown bin entry + package.json bin field + .github/workflows/smoke.yml -- API-04, API-05, QUAL-07
+  1. When a page can't be reconstructed (LLM-OCR failed, geometry degenerate), `convert()` emits a `PageImage` region with the rasterized page; the page appears in the DOCX as a full-page picture and the conversion completes successfully with the page flagged in the run report.
+  2. `convert(input, output, options)` is the single public entry point; `mode: 'semantic'` is rejected at the type level; `ConvertOptions` covers provider/model/apiKey/concurrency/fallback-policy/signal as specified in API2-02.
+  3. `pdf-to-docx` CLI binary runs `convert()` and prints a `RunReport` JSON to stdout; existing `src/cli.ts` is rewritten on top of the v2 pipeline with v1 routing removed.
+  4. Visual smoke check on the IIED Working Paper fixture (the original visual-fidelity failure case) shows the v2 output is recognizably the same document at a glance.
 
-### Phase 7: Corpus, Quality Numbers, npm Publish
-**Goal**: The project ships publicly with measured quality numbers users can verify, under a permissive license, on the npm registry.
-**Depends on**: Phase 6
-**Requirements**: QUAL-01, QUAL-02, QUAL-03, QUAL-04, QUAL-05, QUAL-06, DIST-01, DIST-02
+### Phase 14: Test Corpus + Quality Notes + v2.0.0 Release
+**Goal**: A license-clean visual-fidelity corpus exists, the README pitches v2 with side-by-side screenshots, and the package ships to npm at v2.0.0.
+**Depends on**: Phase 13 (stable pipeline to evaluate)
+**Requirements**: CORP2-01..03, DIST2-01..04
 **Success Criteria** (what must be TRUE):
-  1. The public test corpus is sourced exclusively from license-clean origins (US public-domain government PDFs, CC-BY arXiv papers, CC0 / Project Gutenberg, synthetic-generated PDFs); `corpus/manifest.json` lists each item with origin URL, license, expected difficulty, and per-page-type ground-truth assertions; `corpus/scripts/fetch.ts` reproducibly downloads it (no PDFs committed when license forbids redistribution).
-  2. The corpus covers clean single-column text, multi-column academic, scanned/image-only, table-heavy, mixed-content, RTL/non-Latin, and equation-heavy samples — and `pnpm corpus:run` produces measurable numbers (validation pass rate, median token recall, numeric fidelity, reading-order accuracy) that are published in the README.
-  3. The 5-iteration memory stress test on a 200-page PDF passes (RSS within 20% across runs) and is gated as a release-blocker in CI.
-  4. The package is published to npm under a public name with `changesets`-driven semver; the public GitHub repo carries an MIT `LICENSE`, a README with quickstart + hybrid-routing explainer + corpus quality numbers + per-provider setup, and a `CONTRIBUTING.md` with a synthetic-reproduction-only policy for user-submitted bug PDFs.
-**Plans**: 2 plans
-- [ ] 04-01-PLAN.md (Wave 1) -- src/llm/: Zod LCD schema + SYSTEM_PROMPT + ChatAnthropic factory + convertPage helper + LlmBlock→PageContent mapper + mock unit tests + opt-in live test -- LLM-01 (superseded), LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11
-- [ ] 04-02-PLAN.md (Wave 1) -- src/validate/: tokenize (Unicode word + numeric regex) + validatePage (4 checks + PUA/empty skip + flag-don't-fail + threshold overrides) -- VAL-01, VAL-02, VAL-03, VAL-05
+  1. `fixtures/v2/` contains ≥10 license-clean PDFs covering the categories in CORP2-01, each with a `notes.md` describing the visual challenges and expected gotchas.
+  2. The README has a "Before & After" section with side-by-side screenshots of source PDF and v2 output for at least 3 fixture documents, plus an honest statement of where fidelity is best vs. degraded.
+  3. The CI matrix (Linux + macOS + Windows × Node 22 + Node 24) runs build + unit tests green; no visual-validation step in CI.
+  4. The package publishes to npm as `pdf-to-docx@2.0.0` (breaking major) with a CHANGELOG documenting the v1→v2 break, `publint` clean, `@arethetypeswrong/cli` clean, dual ESM+CJS.
 
-## Progress
+---
 
-| Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Foundations (AST, Options, Context, CI) | 3/3 | Complete | 2026-05-12 |
-| 2. Extract + Generate | 3/3 | Complete | 2026-05-12 |
-| 3. Deterministic Backbone + Triage | 0/0 | Not started | - |
-| 4. LLM Branch (Anthropic) + Validate | 2/2 | Complete   | 2026-05-12 |
-| 5. Orchestration | 0/0 | Not started | - |
-| 6. Remaining Providers + CLI | 0/0 | Not started | - |
-| 7. Corpus, Quality Numbers, npm Publish | 0/0 | Not started | - |
+## Coverage Check
 
-## Coverage Summary
+Every v2 REQ-ID maps to exactly one phase:
 
-**Total v1 requirements:** 75
-**Mapped:** 75/75 (100%)
-**Orphaned:** 0
+- GAST-01..07 → Phase 8
+- V1A-01..04 → Phase 8
+- DGEN-01 (spike) → Phase 8
+- GEXT-01..07 → Phase 9
+- FONT-01..06 → Phase 10
+- DGEN-02..07 → Phase 11
+- LREG-01..07 → Phase 12
+- FB-01..03 → Phase 13
+- API2-01..04 → Phase 13
+- CORP2-01..03 → Phase 14
+- DIST2-01..04 → Phase 14
 
-| Category | Count | Phases |
-|----------|-------|--------|
-| AST | 4 | Phase 1 |
-| EXT | 7 | Phase 2 |
-| GEN | 11 | Phase 2 |
-| DET | 9 | Phase 3 |
-| TRI | 5 | Phase 3 |
-| LLM | 11 | Phase 4 (LLM-01..05, 10, 11), Phase 6 (LLM-06, 08, 09); LLM-07 deferred post-v1 |
-| VAL | 5 | Phase 4 (VAL-01, 02, 03, 05), Phase 5 (VAL-04) |
-| ORCH | 6 | Phase 5 |
-| API | 7 | Phase 1 (API-07), Phase 2 (API-06), Phase 5 (API-01, 02, 03), Phase 6 (API-04, 05) |
-| QUAL | 7 | Phase 6 (QUAL-07), Phase 7 (QUAL-01..06) |
-| DIST | 4 | Phase 1 (DIST-03), Phase 2 (DIST-04), Phase 7 (DIST-01, 02) |
+100% coverage; no orphan requirements.

@@ -1,15 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
-milestone_name: milestone
-status: completed
-last_updated: "2026-05-13T08:05:43.500Z"
+milestone: v2.0
+milestone_name: Visual-Fidelity Rewrite
+status: planning
+last_updated: "2026-05-13T08:52:41.064Z"
+last_activity: 2026-05-13
 progress:
-  total_phases: 7
-  completed_phases: 6
-  total_plans: 17
-  completed_plans: 17
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # STATE — pdf-to-docx
@@ -24,18 +25,10 @@ progress:
 
 ## Current Position
 
-Phase: Phase — COMPLETE
-Plan: 2 of 3
-Next: Phase 04 — LLM Branch (Anthropic) + Validate (parallel)
-
-- **Milestone:** v1
-- **Phase:** Phase 3 complete → Phase 4 next
-- **Status:** Phase Phase complete
-- **Progress:** Phase 3/7 complete · 9/9 plans complete to date
-
-```
-[████████░░░░░░░░░░░░] 43% (3/7 phases)
-```
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-05-13 — Milestone v2.0 started
 
 ## Performance Metrics
 
