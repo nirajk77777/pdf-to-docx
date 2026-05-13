@@ -22,6 +22,7 @@
 //   - Forwarded into convertPage's RunnableConfig (Plan 02 widening).
 
 import { writeFile } from "node:fs/promises";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import pLimit from "p-limit";
 import type { DocumentAST, PageContent } from "./ast/index.js";
 import { type ConvertOptions, parseConvertOptions } from "./convert/options.js";
@@ -32,9 +33,25 @@ import { buildPage, computeDocStatsFromFontSizes } from "./deterministic/index.j
 import { openPdf } from "./extract/index.js";
 import { generateDocx } from "./generate/index.js";
 import { createAnthropicChatModel } from "./llm/provider-anthropic.js";
+import { createOpenAIChatModel, SUBMIT_PAGE_TOOL_OPENAI } from "./llm/provider-openai.js";
 import { type TriageOptions, triagePage } from "./triage/index.js";
 
 export type { ConvertOptions } from "./convert/options.js";
+
+/**
+ * Per-page detail record surfaced on RunReport.pages so that downstream
+ * renderers (Plan 06-03 human-readable run report) can consume the routing,
+ * confidence, and validation outcome without sniffing logger events.
+ */
+export type PageDetail = {
+  pageNumber: number;
+  strategy: "deterministic" | "llm";
+  confidence: number;
+  /** Validation/routing flags: e.g. "flagged", "retried". */
+  flags: string[];
+  /** Triage reasons (deterministic pages) or validation reasons (flagged LLM pages). */
+  reasons: string[];
+};
 
 export interface RunReport {
   pagesTotal: number;
@@ -43,6 +60,8 @@ export interface RunReport {
   pagesFlagged: number[];
   pagesRetried: number[];
   totalDurationMs: number;
+  /** Per-page detail records in pageIndices order (additive — Plan 06-01). */
+  pages: PageDetail[];
 }
 
 export async function convert(
@@ -101,10 +120,25 @@ export async function convert(
     );
 
     // 4. Lazily resolve LLM chat model only if any page routes to LLM.
+    //    Provider precedence: opts.llm.chatModel override > opts.llm.provider
+    //    branch > Anthropic default. When the OpenAI factory is used, also
+    //    thread SUBMIT_PAGE_TOOL_OPENAI through convertPage so its strict-mode
+    //    schema is applied at bindTools time (Plan 06-01, LLM-06).
     const needsLlm = decisions.some((d) => d.decision.strategy === "llm");
-    const model = needsLlm
-      ? (opts.llm.chatModel ?? createAnthropicChatModel(opts.llm.anthropic))
-      : undefined;
+    let model: BaseChatModel | undefined;
+    let toolDef: typeof SUBMIT_PAGE_TOOL_OPENAI | undefined;
+    if (needsLlm) {
+      if (opts.llm.chatModel) {
+        model = opts.llm.chatModel;
+        // toolDef stays undefined — convertPage uses its default (Anthropic-shaped) tool.
+      } else if (opts.llm.provider === "openai") {
+        model = createOpenAIChatModel(opts.llm.openai);
+        toolDef = SUBMIT_PAGE_TOOL_OPENAI;
+      } else {
+        model = createAnthropicChatModel(opts.llm.anthropic);
+        // toolDef stays undefined — convertPage uses its default (Anthropic-shaped) tool.
+      }
+    }
 
     // 5. p-limit + AbortSignal wiring.
     const limit = pLimit(opts.llm.concurrency);
@@ -115,6 +149,7 @@ export async function convert(
 
     // 6. Per-page execution; sparse-array-fill preserves user-specified order.
     const pageContents: (PageContent | undefined)[] = new Array(pageIndices.length);
+    const pageDetails: (PageDetail | undefined)[] = new Array(pageIndices.length);
     let pagesDeterministic = 0;
     let pagesLlm = 0;
     const pagesFlagged: number[] = [];
@@ -135,17 +170,44 @@ export async function convert(
             );
             ctx.logger?.info({ page: n, confidence: pc.confidence }, "deterministic");
             pageContents[i] = pc;
+            pageDetails[i] = {
+              pageNumber: n,
+              strategy: "deterministic",
+              confidence: pc.confidence,
+              flags: [],
+              reasons: [...decision.reasons],
+            };
             pagesDeterministic++;
             return Promise.resolve();
           }
 
           return limit(async () => {
             // model is defined here because needsLlm was true.
-            const result = await processLlmPage(ctx, handle, n, model as NonNullable<typeof model>);
+            const result = await processLlmPage(
+              ctx,
+              handle,
+              n,
+              model as NonNullable<typeof model>,
+              toolDef,
+            );
             pageContents[i] = result.pc;
             pagesLlm++;
             if (result.retried) pagesRetried.push(n);
             if (result.flagged) pagesFlagged.push(n);
+            const flags: string[] = [];
+            if (result.retried) flags.push("retried");
+            if (result.flagged) flags.push("flagged");
+            pageDetails[i] = {
+              pageNumber: n,
+              strategy: "llm",
+              confidence: result.pc.confidence,
+              flags,
+              // Surface validation reasons when the page was flagged; otherwise
+              // surface the triage reasons that routed it to LLM.
+              reasons: result.flagged
+                ? [...result.validationReasons]
+                : [...decision.reasons],
+            };
           });
         }),
       );
@@ -169,6 +231,7 @@ export async function convert(
       pagesFlagged: pagesFlagged.sort((a, b) => a - b),
       pagesRetried: pagesRetried.sort((a, b) => a - b),
       totalDurationMs: Date.now() - start,
+      pages: pageDetails as PageDetail[],
     };
   } finally {
     await handle.close();

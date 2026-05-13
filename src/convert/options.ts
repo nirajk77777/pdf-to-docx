@@ -19,6 +19,7 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 import { z } from "zod";
 import { DETERMINISTIC_DEFAULTS, type DeterministicOptions } from "../deterministic/index.js";
 import type { AnthropicOpts } from "../llm/provider-anthropic.js";
+import type { OpenAIOpts } from "../llm/provider-openai.js";
 import { TRIAGE_DEFAULTS, type TriageOptions } from "../triage/index.js";
 import type { Logger } from "./run-context.js";
 
@@ -77,10 +78,21 @@ const AnthropicInput = z
   })
   .optional();
 
+const OpenAIInput = z
+  .object({
+    apiKey: z.string().optional(),
+    model: z.string().optional(),
+    maxRetries: z.number().int().nonnegative().optional(),
+    timeoutMs: z.number().int().positive().optional(),
+  })
+  .optional();
+
 const LlmInput = z
   .object({
     chatModel: z.custom<BaseChatModel>(isChatModelLike).optional(),
+    provider: z.enum(["anthropic", "openai"]).optional(),
     anthropic: AnthropicInput,
+    openai: OpenAIInput,
     dpi: z.number().int().min(72).max(600).optional(),
     retryDpi: z.number().int().min(72).max(600).optional(),
     concurrency: z.number().int().positive().optional(),
@@ -126,7 +138,9 @@ export interface ParsedOptions {
   validate: { minRecall: number; minLcs: number; lengthRatioRange: [number, number] };
   llm: {
     chatModel?: BaseChatModel;
+    provider?: "anthropic" | "openai";
     anthropic?: AnthropicOpts;
+    openai?: OpenAIOpts;
     dpi: number;
     retryDpi: number;
     concurrency: number;
@@ -164,6 +178,11 @@ export function parseConvertOptions(input: ConvertOptions): ParsedOptions {
   if (llmIn.anthropic !== undefined) {
     llmResolved.anthropic = anthropicIn as AnthropicOpts;
   }
+  if (llmIn.openai !== undefined) {
+    const openaiIn = stripUndefined(llmIn.openai);
+    llmResolved.openai = openaiIn as OpenAIOpts;
+  }
+  if (llmIn.provider !== undefined) llmResolved.provider = llmIn.provider;
   const out: ParsedOptions = {
     triage: {
       ...CONVERT_DEFAULTS.triage,

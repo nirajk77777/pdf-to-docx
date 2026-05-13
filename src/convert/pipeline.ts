@@ -23,6 +23,12 @@ export interface ProcessLlmPageResult {
   pc: PageContent;
   flagged: boolean;
   retried: boolean;
+  /**
+   * Validation reasons from the final attempt (empty when validation passed
+   * or noValidate was set). Surfaced into RunReport.pages for run-report
+   * rendering (Plan 06-03).
+   */
+  validationReasons: string[];
 }
 
 export async function processLlmPage(
@@ -30,6 +36,7 @@ export async function processLlmPage(
   handle: PdfHandle,
   pageNumber: number,
   model: BaseChatModel,
+  toolDef?: { name: string; description: string; schema: Record<string, unknown> },
 ): Promise<ProcessLlmPageResult> {
   const { llm, validate, noValidate } = ctx.options;
   const { dpi, retryDpi } = llm;
@@ -43,17 +50,18 @@ export async function processLlmPage(
     model,
     { pngBuffer: png1, pageNumber },
     ctx.signal ? { signal: ctx.signal } : undefined,
+    toolDef,
   );
 
   if (noValidate) {
     ctx.logger?.info({ page: pageNumber, dpi, validated: false }, "llm");
-    return { pc, flagged: false, retried: false };
+    return { pc, flagged: false, retried: false, validationReasons: [] };
   }
 
   const rawText = await handle.getRawText(pageNumber);
   let v = validatePage(rawText, pc, validate);
   ctx.logger?.info({ page: pageNumber, dpi, ok: v.ok, reasons: v.reasons }, "validate");
-  if (v.ok) return { pc, flagged: false, retried: false };
+  if (v.ok) return { pc, flagged: false, retried: false, validationReasons: [] };
 
   // Attempt 2 — re-render at retryDpi, replace unconditionally.
   ctx.signal?.throwIfAborted();
@@ -63,11 +71,12 @@ export async function processLlmPage(
     model,
     { pngBuffer: png2, pageNumber },
     ctx.signal ? { signal: ctx.signal } : undefined,
+    toolDef,
   );
   v = validatePage(rawText, pc, validate);
   ctx.logger?.info(
     { page: pageNumber, dpi: retryDpi, ok: v.ok, reasons: v.reasons, retry: true },
     "retry",
   );
-  return { pc, flagged: !v.ok, retried: true };
+  return { pc, flagged: !v.ok, retried: true, validationReasons: v.ok ? [] : v.reasons };
 }
