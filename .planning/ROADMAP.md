@@ -13,7 +13,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 - [x] **Phase 3: Deterministic Backbone + Triage** — Produce the first end-to-end PDF → DOCX conversion with no LLM: doc-wide font stats, line/block grouping, classification, run merging, alignment, hyperlinks, plus pure per-page triage signals. ✓ 2026-05-12
 - [x] **Phase 4: LLM Branch (Anthropic) + Validate (parallel)** — Bring the vision-LLM page path online with Anthropic as the first provider (LCD JSON Schema, forced tool-use, structured output → AST), plus the multi-check hallucination validator with PUA/empty-text skip rules. (completed 2026-05-12)
 - [x] **Phase 5: Orchestration** — Wire extract → triage → branch → validate → generate into the single internal pipeline; bounded LLM concurrency, one-shot re-render-on-validation-failure retry, optional cost guard, 5% double-pipeline diff sample, public `convert()` entry. ✓ 2026-05-13
-- [ ] **Phase 6: Remaining Providers + CLI** — Add `OpenAIProvider` and `GoogleProvider` (`@google/genai` v2) behind the same `LlmProvider` interface; ship the CLI; three-provider CI smoke on every PR.
+- [ ] **Phase 6: Remaining Providers + CLI** — Add `OpenAIProvider` behind the same `LlmProvider` interface; ship the CLI; two-provider CI smoke on every PR. (Google/Gemini deferred post-v1.)
 - [ ] **Phase 7: Corpus, Quality Numbers, npm Publish** — License-audited public test corpus, measurable quality numbers in README, memory stress test as release-blocker, MIT license, GitHub public repo, npm publish under semver.
 
 ## Phase Details
@@ -68,7 +68,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 **Requirements**: LLM-01, LLM-02, LLM-03, LLM-04, LLM-05, LLM-10, LLM-11, VAL-01, VAL-02, VAL-03, VAL-05
 **Success Criteria** (what must be TRUE):
   1. LangChain.js `BaseChatModel` is the chat-model contract callers see; there is no project-owned `LlmProvider` interface. `src/llm/` owns the system prompt and the LCD JSON Schema as single-source-of-truth constants and binds them via `.bindTools()`; the provider factory is a thin function around `new ChatAnthropic(...)` and never embeds prompts or schema. Errors propagate as LangChain's typed errors (no project-owned error-code normalization in this phase).
-  2. The `AnthropicProvider` factory returns a `ChatAnthropic` bound to a hand-written LCD JSON Schema (no `oneOf`/`anyOf`/recursive `$ref` — the same schema is reused for `ChatOpenAI` and `ChatGoogleGenerativeAI` in Phase 6); a single page PNG → Zod-valid `Block[]` via `model.bindTools([tool]).invoke([HumanMessage(image+text)])`. Rate-limit 429s are handled by LangChain's built-in `maxRetries` with exponential backoff (configured at construction time).
+  2. The `AnthropicProvider` factory returns a `ChatAnthropic` bound to a hand-written LCD JSON Schema (no `oneOf`/`anyOf`/recursive `$ref` — the same schema is reused for `ChatOpenAI` in Phase 6); a single page PNG → Zod-valid `Block[]` via `model.bindTools([tool]).invoke([HumanMessage(image+text)])`. Rate-limit 429s are handled by LangChain's built-in `maxRetries` with exponential backoff (configured at construction time).
   3. The system prompt enforces the three rules verbatim — exact text (no paraphrasing or typo correction), natural reading order (finish a column before moving on), skip page artifacts (page numbers, running headers/footers, watermarks) — and is captured as a single source-of-truth constant.
   4. `validatePage(rawText, pageContent)` runs token recall, ordered LCS ratio, numeric-token multiset equality, and length ratio against configurable thresholds; pages with empty raw text or PUA-character ratio > 2% are skipped with "no validation baseline" noted; validation failures **flag** the page (do not fail the conversion).
 **Plans**: 2 plans
@@ -91,14 +91,14 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 - [x] 05-03-PLAN.md (Wave 2) -- src/convert.ts: convert() orchestrator (two-pass streaming stats, p-limit per-call, processLlmPage helper with one DPI-bump retry, AbortSignal wiring, sparse-array-fill page ordering, RunReport) + src/index.ts barrel updates + delete src/pipeline/run-deterministic.ts + integration tests (noLLM end-to-end + mocked-LLM mixed-page + opt-in live) -- ORCH-01, ORCH-02, ORCH-03, ORCH-04, ORCH-06, API-01, API-02, API-03
 
 ### Phase 6: Remaining Providers + CLI
-**Goal**: All three LLM providers (Anthropic, OpenAI, Google) work day-one through the same interface, exercised in CI on every PR, and end users can drive a conversion from the shell.
+**Goal**: Both LLM providers (Anthropic, OpenAI) work day-one through the same interface, exercised in CI on every PR, and end users can drive a conversion from the shell. (Google/Gemini deferred post-v1.)
 **Depends on**: Phase 5
-**Requirements**: LLM-06, LLM-07, LLM-08, LLM-09, API-04, API-05, QUAL-07
+**Requirements**: LLM-06, LLM-08, LLM-09, API-04, API-05, QUAL-07 (LLM-07 deferred post-v1)
 **Success Criteria** (what must be TRUE):
-  1. The same test PDF produces semantically equivalent DOCX output under `--provider anthropic`, `--provider openai`, and `--provider google` — each backed by the corresponding LangChain.js chat model (`ChatAnthropic`, `ChatOpenAI`, `ChatGoogleGenerativeAI`; the Google path uses `@langchain/google-genai` over `@google/genai` v2, not the deprecated `@google/generative-ai`); switching providers is a single CLI flag with no other code changes.
-  2. API keys resolve via env vars (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`) with programmatic override via options; missing keys produce a friendly error pointing the user at the right env var, not a stack trace.
+  1. The same test PDF produces semantically equivalent DOCX output under `--provider anthropic` and `--provider openai` — each backed by the corresponding LangChain.js chat model (`ChatAnthropic`, `ChatOpenAI`); switching providers is a single CLI flag with no other code changes.
+  2. API keys resolve via env vars (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) with programmatic override via options; missing keys produce a friendly error pointing the user at the right env var, not a stack trace.
   3. The `pdf-to-docx input.pdf output.docx` binary accepts `--provider`, `--model`, `--dpi`, `--concurrency`, `--always-llm`, `--no-llm`, `--no-validate`, `--pages`, `--verbose`, prints a human-readable per-page run report on completion, and emits structured JSON with `--json`.
-  4. CI runs a three-provider smoke fixture (Haiku-class, GPT-mini-class, Gemini Flash) on every PR — provider drift is caught before merge.
+  4. CI runs a two-provider smoke fixture (Haiku-class, GPT-mini-class) on every PR — provider drift is caught before merge.
 **UI hint**: no
 **Plans**: 3 plans
 - [ ] 06-01-PLAN.md (Wave 1) -- src/llm/provider-openai.ts + to-openai-strict transform + ConvertOptions widen + lazy resolver branch + mocked-LLM + opt-in live tests -- LLM-06, LLM-08, LLM-09
@@ -143,7 +143,7 @@ The phase decomposition follows the research-derived dependency graph: `ast/` mu
 | GEN | 11 | Phase 2 |
 | DET | 9 | Phase 3 |
 | TRI | 5 | Phase 3 |
-| LLM | 11 | Phase 4 (LLM-01..05, 10, 11), Phase 6 (LLM-06, 07, 08, 09) |
+| LLM | 11 | Phase 4 (LLM-01..05, 10, 11), Phase 6 (LLM-06, 08, 09); LLM-07 deferred post-v1 |
 | VAL | 5 | Phase 4 (VAL-01, 02, 03, 05), Phase 5 (VAL-04) |
 | ORCH | 6 | Phase 5 |
 | API | 7 | Phase 1 (API-07), Phase 2 (API-06), Phase 5 (API-01, 02, 03), Phase 6 (API-04, 05) |
