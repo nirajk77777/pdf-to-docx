@@ -93,8 +93,12 @@ describe("z.toJSONSchema(DocumentGeometrySchema) — smoke", () => {
 });
 
 describe("Region exhaustiveness (compile-time fixture)", () => {
-  it("assertNever fixture compiles and is callable", () => {
-    function exhaustivenessCheck(r: Region): string {
+  it("assertNever throws at runtime", () => {
+    expect(() => assertNever({} as never)).toThrow();
+  });
+
+  it("a complete switch over Region.kind compiles", () => {
+    function classify(r: Region): string {
       switch (r.kind) {
         case "text":
           return "text";
@@ -105,7 +109,6 @@ describe("Region exhaustiveness (compile-time fixture)", () => {
         case "page-image":
           return "page-image";
         default:
-          // @ts-expect-error — all kinds handled; this line is unreachable
           return assertNever(r);
       }
     }
@@ -114,6 +117,30 @@ describe("Region exhaustiveness (compile-time fixture)", () => {
       bbox: { x: 0, y: 0, width: 1, height: 1 },
       runs: [],
     };
-    expect(exhaustivenessCheck(r)).toBe("text");
+    expect(classify(r)).toBe("text");
+  });
+
+  it("an INCOMPLETE switch is a type error (@ts-expect-error proves the check fires)", () => {
+    function classifyIncomplete(r: Region): string {
+      switch (r.kind) {
+        case "text":
+          return "text";
+        case "image":
+          return "image";
+        case "raster":
+          return "raster";
+        // intentionally missing "page-image" — r is still PageImage in default
+        default:
+          // @ts-expect-error -- Region is not narrowed to never because page-image is unhandled
+          return assertNever(r);
+      }
+    }
+    expect(
+      classifyIncomplete({
+        kind: "text",
+        bbox: { x: 0, y: 0, width: 1, height: 1 },
+        runs: [],
+      }),
+    ).toBe("text");
   });
 });
