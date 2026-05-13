@@ -31,7 +31,7 @@ export interface AnthropicOpts {
   timeoutMs?: number;
 }
 
-const SUBMIT_PAGE_TOOL = {
+export const SUBMIT_PAGE_TOOL = {
   name: "submit_page",
   description: "Emit the page content as a structured list of blocks in natural reading order.",
   schema: LlmToolJsonSchema,
