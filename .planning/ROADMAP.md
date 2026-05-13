@@ -26,9 +26,9 @@ This roadmap supersedes the v1 roadmap entirely. v1 phases 1–6 shipped; phase 
 **Requirements**: GAST-01..07, V1A-01..04, DGEN-01
 **Plans:** 3 plans
 Plans:
-- [ ] 08-01-PLAN.md — Geometry-AST Zod schema (src/geometry/ with schema.ts, types.ts, index.ts, tests)
-- [ ] 08-02-PLAN.md — V1 Archival (move v1 pipeline to src/_v1-archive/, stubs, tooling exclusions)
-- [ ] 08-03-PLAN.md — DGEN-01 spike (dolanmiu vs raw OOXML text-frame decision + artifact)
+- [x] 08-01-PLAN.md — Geometry-AST Zod schema (src/geometry/ with schema.ts, types.ts, index.ts, tests)
+- [x] 08-02-PLAN.md — V1 Archival (move v1 pipeline to src/_v1-archive/, stubs, tooling exclusions)
+- [x] 08-03-PLAN.md — DGEN-01 spike (dolanmiu vs raw OOXML text-frame decision + artifact)
 **Success Criteria** (what must be TRUE):
   1. `src/geometry/` exports `PageGeometry`, `Region` (discriminated union of `TextFrame | ImageRegion | RasterRegion | PageImage`), `DocumentGeometry`, and `FontAsset` with shapes specified in REQUIREMENTS.md GAST-01..07 — and TypeScript's exhaustiveness check fires on `Region` switches when a new variant is added.
   2. A single Zod v4 schema mirrors the geometry-AST and is the SSOT from which TypeScript types and the LLM tool-use JSON Schema are derived (`z.toJSONSchema`).
@@ -44,6 +44,18 @@ Plans:
   2. Embedded raster images appear as `ImageRegion`s with the correct placement transform; the byte payload is decoded PNG/JPEG ready for DOCX embedding.
   3. Vector drawing operators are clustered by bounding-box overlap and rasterized at 200 DPI into `RasterRegion`s at their bounding boxes — charts, callout boxes, logos, page backgrounds all appear as raster regions.
   4. Encrypted PDFs surface `PdfEncryptedError`; a 5-iteration RSS stress test on a 200-page PDF shows memory within 20% across runs.
+**Plans:** 9 plans
+Plans:
+- [ ] 09-01-PLAN.md — Wave 0: fixtures + invariant helpers + stress-test body + probe + stub test files
+- [ ] 09-02-PLAN.md — pdfjs-loader + errors + rasterize (port from v1-archive; add clipped rasterizeRegion)
+- [ ] 09-03-PLAN.md — glyph extraction + line-then-block clusterer (GEXT-01, GEXT-02)
+- [ ] 09-04-PLAN.md — vector CTM walker + bbox union-find rasterized at 200 DPI (GEXT-04)
+- [ ] 09-05-PLAN.md — image D-05 classifier: native ImageRegion vs RasterRegion fallback (GEXT-03)
+- [ ] 09-06-PLAN.md — page-background ≥95% coverage detector (GEXT-05)
+- [ ] 09-07-PLAN.md — font metadata aggregator + deterministic sha256 id (D-07, D-08)
+- [ ] 09-08-PLAN.md — extractGeometry composer + public re-exports
+- [ ] 09-09-PLAN.md — GEXT-07 200-page RSS stress harness execution
+
 
 ### Phase 10: Font Extraction & Embedding
 **Goal**: Fonts used by the PDF appear in the generated DOCX as actual embedded font files, except where the PDF marks them as no-embed.
