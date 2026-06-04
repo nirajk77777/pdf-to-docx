@@ -52,7 +52,7 @@
     "@langchain/core": "^1.1",
     "@langchain/openai": "^1.4",
     "@napi-rs/canvas": "^1.0",
-    "commander": "^14.0",
+    "commander": "^15.0",
     "docx": "^9.6",
     "p-limit": "^7.1.0",
     "pdfjs-dist": "^5.7",
